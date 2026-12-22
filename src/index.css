@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+
+/* 글꼴, 색은 여기 한 곳에서 바꾼다. */
+@theme {
+  --font-sans: 'Pretendard Variable', Pretendard, system-ui, -apple-system, sans-serif;
+
+  --color-page: #f4f6f9;
+  --color-surface: #ffffff;
+  --color-ink: #14213d;
+  --color-ink-soft: #55607a;
+  --color-line: #d9dfe8;
+  --color-track: #e8edf4;
+  --color-accent: #2370cd;
+  --color-accent-deep: #1757ac;
+  --color-accent-wash: #e9f2fd;
+  --color-bar: #257de0;
+  --color-open: #007a3d;
+  --color-danger: #b3261e;
+}
+
+@layer base {
+  html {
+    background: var(--color-page);
+    color: var(--color-ink);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* 큰 교실 화면에서는 글자와 간격이 화면 폭에 맞춰 함께 커진다. */
+  @media (min-width: 1280px) {
+    html {
+      font-size: clamp(16px, 1.25vw, 40px);
+    }
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
