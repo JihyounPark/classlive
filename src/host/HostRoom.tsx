@@ -1,0 +1,40 @@
+import { useEffect } from 'react';
+import { Link } from 'react-router';
+import { useOwnRoom } from '../data/hooks';
+import { RoomProblem } from '../ui/RoomProblem';
+import { Message } from '../ui/Message';
+import { saveLastRoom } from './last-room';
+import { Lobby } from './Lobby';
+import { Stage } from './Stage';
+
+export function HostRoom({ code }: { code: string }) {
+  const state = useOwnRoom(code);
+  const ready = state.status === 'ready';
+  useEffect(() => {
+    if (ready) saveLastRoom(code);
+  }, [ready, code]);
+
+  if (state.status === 'loading') return <Message title="불러오는 중" />;
+  if (state.status === 'offline' || state.status === 'error') {
+    return <RoomProblem status={state.status} />;
+  }
+  if (state.status === 'missing') {
+    return (
+      <Message title={`${code}번 방을 열 수 없습니다`}>
+        <p className="text-lg text-ink-soft">
+          없는 방이거나 다른 계정으로 만든 방입니다. 번호와 로그인한 계정을 확인해 주세요.
+        </p>
+        <Link
+          to="/host"
+          className="mt-2 flex h-14 items-center rounded-2xl bg-accent px-8 text-lg font-bold text-white"
+        >
+          처음으로
+        </Link>
+      </Message>
+    );
+  }
+
+  const { room } = state;
+  if (!room.live) return <Lobby room={room} />;
+  return <Stage key={room.live.questionId} room={room} live={room.live} />;
+}

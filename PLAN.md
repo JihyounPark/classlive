@@ -6,8 +6,8 @@
 
 수업 중 교사가 문제를 내면 학생이 휴대폰으로 답하고, 교사의 공유 화면에 결과가 실시간 차트나 워드클라우드로 나타나는 웹앱.
 
-- 학생은 로그인 없이 QR 또는 4자리 방 번호로 들어온다. 이름과 학번은 받지 않는다.
-- 교사는 구글 계정으로 로그인한다.
+- 학생은 로그인 없이 QR 또는 4자리 방 번호로 들어온다. 이름과 학번은 받지 않고, Firebase 계정도 만들지 않는다.
+- 교사는 구글 계정으로 로그인한다. 교사가 한 번 로그인한 뒤에는 콘솔에서 새 가입을 막아 다른 사람의 계정 정보가 쌓이지 않게 한다.
 - 한 방의 동시 접속은 80명 이하로 본다.
 
 ## 2. 기술 조건
@@ -19,7 +19,7 @@
 | 화면 | React, TypeScript, Vite |
 | 디자인 | Tailwind CSS, 움직임은 Motion |
 | 주소 이동 | React Router의 `HashRouter` |
-| 데이터와 로그인 | Cloud Firestore(Standard 버전), Firebase Authentication(익명, Google) |
+| 데이터와 로그인 | Cloud Firestore(Standard 버전), Firebase Authentication(교사용 Google) |
 | 차트 | Recharts |
 | 워드클라우드 | d3-cloud |
 | QR | qrcode.react |
@@ -87,10 +87,11 @@ rooms/{방번호}
   live: { questionId, type, text, options, open, showResult }
 rooms/{방번호}/questions/{문제ID}
   { order, type, text, options }
-rooms/{방번호}/questions/{문제ID}/answers/{학생uid}
+rooms/{방번호}/questions/{문제ID}/answers/{임의 번호}
   { value, at }
 ```
 
+- 임의 번호는 학생 휴대폰이 방마다 새로 만들어 기억한다. 새로고침해도 내 답을 찾는 데만 쓴다.
 - 학생은 방 문서 하나만 구독한다. 앞으로 나올 문제와 다른 학생의 답은 읽을 수 없다.
 - 교사 화면은 지금 진행 중인 문제의 `answers`만 구독하고, 다음 문제로 넘어가면 이전 구독을 끊는다. 무료 읽기 횟수를 아끼기 위해서다.
 - 교사가 "시작"을 누르면 그 문제를 `live`에 복사하고 `open`을 `true`로 바꾼다.

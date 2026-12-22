@@ -1,7 +1,13 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 
 const PHONE = { width: 360, height: 740 };
 const SCREEN = { width: 1280, height: 720 };
+const OPTIONS = ['완전히 이해했어요', '대체로 이해했어요', '조금 헷갈려요', '거의 모르겠어요'];
+
+/** 서로 다른 기기처럼 저장 공간을 나눠 연다. */
+async function device(browser: Browser, viewport: { width: number; height: number }) {
+  return (await browser.newContext({ viewport })).newPage();
+}
 
 async function expectNoSideScroll(page: Page) {
   const extra = await page.evaluate(
@@ -10,34 +16,67 @@ async function expectNoSideScroll(page: Page) {
   expect(extra).toBe(0);
 }
 
-test('입장부터 다음 문제까지 두 화면이 함께 움직인다', async ({ context }) => {
-  const host = await context.newPage();
-  await host.setViewportSize(SCREEN);
+/** 로그인하고 방을 만든 뒤 방 번호를 돌려준다. */
+async function openRoom(host: Page): Promise<string> {
   await host.goto('#/host');
+  await host.getByRole('button', { name: '구글로 로그인' }).click();
+  await host.getByLabel('수업 이름').fill('시험 수업');
+  await host.getByRole('button', { name: '방 만들기' }).click();
+  await expect(host.getByRole('button', { name: '문제 시작' })).toBeVisible();
+  return host.url().slice(-4);
+}
 
-  const phone = await context.newPage();
-  await phone.setViewportSize(PHONE);
-  await phone.goto('');
-  await phone.getByLabel('방 번호를 입력하세요').fill('1234');
-  await phone.getByRole('button', { name: '들어가기' }).click();
-  await expect(phone.getByText('곧 문제가 시작됩니다')).toBeVisible();
+async function ask(host: Page, text: string, options: string[]) {
+  await host.getByLabel('객관식 문제').fill(text);
+  for (const [index, option] of options.entries()) {
+    await host.getByLabel(`보기 ${index + 1}`).fill(option);
+  }
+  await host.getByRole('button', { name: '문제 시작' }).click();
+  await expect(host.getByRole('heading', { name: text })).toBeVisible();
+}
 
-  await host.getByRole('button', { name: '첫 문제 시작' }).click();
-  await phone.getByRole('radio', { name: '조금 헷갈려요' }).click();
-  await phone.getByRole('button', { name: '제출하기' }).click();
+async function answer(phone: Page, option: string) {
+  await phone.getByRole('radio', { name: option }).click();
+  await phone.getByRole('button', { name: /제출하기|이 답으로 바꾸기/ }).click();
   await expect(phone.getByRole('button', { name: '제출됨' })).toBeVisible();
+}
+
+test('다른 기기의 답이 선생님 화면에 바로 모인다', async ({ browser }) => {
+  const host = await device(browser, SCREEN);
+  const code = await openRoom(host);
+  const phones = [await device(browser, PHONE), await device(browser, PHONE), await device(browser, PHONE)];
+  const [phone, second, third] = phones as [Page, Page, Page];
+
+  await phone.goto('');
+  await phone.getByLabel('방 번호를 입력하세요').fill(code);
+  await phone.getByRole('button', { name: '들어가기' }).click();
+  await second.goto(`#/r/${code}`);
+  await third.goto(`#/r/${code}`);
+  for (const page of phones) await expect(page.getByText('곧 문제가 시작됩니다')).toBeVisible();
+
+  await ask(host, '얼마나 이해했나요?', OPTIONS);
+  const count = host.getByTestId('answer-count');
+  await answer(phone, '조금 헷갈려요');
+  await expect(count).toHaveText('1');
+  await Promise.all([answer(second, '조금 헷갈려요'), answer(third, '완전히 이해했어요')]);
+  await expect(count).toHaveText('3');
   await expectNoSideScroll(phone);
+
+  // 답을 고쳐도 응답 수는 늘지 않는다.
+  await answer(third, '대체로 이해했어요');
+  await expect(count).toHaveText('3');
 
   // 결과는 켜기 전까지 보이지 않는다.
   await expect(host.getByText('%')).toHaveCount(0);
   await host.getByRole('button', { name: '결과 보이기' }).click();
-  await expect(host.getByText('%')).toHaveCount(4);
+  await expect(host.getByRole('listitem').filter({ hasText: '조금 헷갈려요' })).toContainText('2명');
+  await expect(host.getByRole('listitem').filter({ hasText: '완전히' })).toContainText('0명');
 
   // 새로고침해도 낸 답과 진행 중이던 문제가 남는다.
   await phone.reload();
   await expect(phone.getByRole('radio', { name: '조금 헷갈려요' })).toBeChecked();
   await host.reload();
-  await expect(host.getByRole('heading', { name: /얼마나 이해했나요/ })).toBeVisible();
+  await expect(count).toHaveText('3');
 
   // 고르기만 하고 내지 않은 답은 마감 뒤에 낸 답으로 보이지 않는다.
   await phone.getByRole('radio', { name: '거의 모르겠어요' }).click();
@@ -45,23 +84,69 @@ test('입장부터 다음 문제까지 두 화면이 함께 움직인다', async
   await expect(phone.getByText('답변이 마감되었습니다')).toBeVisible();
   await expect(phone.getByRole('radio', { name: '조금 헷갈려요' })).toBeChecked();
 
-  await host.getByRole('button', { name: '다음 문제 시작' }).click();
-  await expect(phone.getByRole('heading', { name: /글자 색/ })).toBeVisible();
+  // 새 문제에서는 처음부터 다시 답한다.
+  await host.getByRole('button', { name: '새 문제 내기' }).click();
+  await expect(phone.getByText('곧 문제가 시작됩니다')).toBeVisible();
+  await ask(host, 'CSS는 글자 색을 바꾼다.', ['O', 'X']);
+  await expect(phone.getByRole('radio')).toHaveCount(2);
   await expect(phone.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(count).toHaveText('0');
+});
+
+test('같은 브라우저에서 학생 화면을 열어도 선생님 로그인이 유지된다', async ({ context }) => {
+  const host = await context.newPage();
+  const code = await openRoom(host);
+  await ask(host, '얼마나 이해했나요?', OPTIONS);
+  const phone = await context.newPage();
+  await phone.goto(`#/r/${code}`);
+  await answer(phone, '완전히 이해했어요');
+  await expect(host.getByTestId('answer-count')).toHaveText('1');
+  await host.reload();
+  await host.getByRole('button', { name: '답변 마감' }).click();
+  await expect(phone.getByText('답변이 마감되었습니다')).toBeVisible();
+});
+
+test('쓰던 방을 다시 열 수 있고, 없는 방은 알려 준다', async ({ page }) => {
+  const code = await openRoom(page);
+  await page.getByRole('link', { name: '다른 방' }).click();
+  await page.getByRole('link', { name: `최근에 연 ${code}번 방` }).click();
+  await expect(page.getByRole('button', { name: '문제 시작' })).toBeVisible();
+  await page.goto('#/host/0000');
+  await expect(page.getByText('0000번 방을 열 수 없습니다')).toBeVisible();
 });
 
 test('없는 방 번호는 다시 입력하게 안내한다', async ({ page }) => {
-  await page.goto('#/r/9999');
-  await expect(page.getByText('9999번 방을 찾을 수 없습니다')).toBeVisible();
+  await page.goto('#/r/0000');
+  await expect(page.getByText('0000번 방을 찾을 수 없습니다')).toBeVisible();
   await page.getByRole('link', { name: '번호 다시 입력' }).click();
   await expect(page.getByLabel('방 번호를 입력하세요')).toBeVisible();
 });
 
-test('공유 화면은 1280×720에서 스크롤 없이 크게 보인다', async ({ page }) => {
-  await page.setViewportSize(SCREEN);
-  await page.goto('#/host');
-  await page.getByRole('button', { name: '첫 문제 시작' }).click();
+test('인터넷이 없으면 알리고, 연결되면 저절로 들어간다', async ({ browser }) => {
+  const host = await device(browser, SCREEN);
+  const code = await openRoom(host);
+  const phone = await device(browser, PHONE);
+  await phone.goto('');
+  await phone.getByLabel('방 번호를 입력하세요').fill(code);
+  await phone.context().setOffline(true);
+  await phone.getByRole('button', { name: '들어가기' }).click();
+  await expect(phone.getByText('인터넷에 연결하는 중')).toBeVisible({ timeout: 20_000 });
+  await phone.context().setOffline(false);
+  await expect(phone.getByText('곧 문제가 시작됩니다')).toBeVisible({ timeout: 20_000 });
+});
+
+test('공유 화면은 1280×720에서 스크롤 없이 크게 보인다', async ({ browser }) => {
+  const page = await device(browser, SCREEN);
+  const room = await openRoom(page);
+  // 방 번호가 잘리거나 문제 입력란에 가려지지 않아야 한다.
+  const number = (await page.getByRole('img', { name: `방 번호 ${room}` }).boundingBox())!;
+  const form = (await page.getByLabel('객관식 문제').boundingBox())!;
+  const last = (await page.getByRole('img', { name: `방 번호 ${room}` }).locator('span').last().boundingBox())!;
+  expect(number.x).toBeGreaterThanOrEqual(0);
+  expect(last.x + last.width).toBeLessThan(form.x);
+  await ask(page, '오늘 수업, 지금까지 얼마나 이해했나요?', OPTIONS);
   await page.getByRole('button', { name: '결과 보이기' }).click();
+  await expect(page.getByText('%')).toHaveCount(4);
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   expect(height).toBeLessThanOrEqual(SCREEN.height);
   const size = await page
@@ -70,11 +155,13 @@ test('공유 화면은 1280×720에서 스크롤 없이 크게 보인다', async
   expect(size).toBeGreaterThanOrEqual(40);
 });
 
-test('선생님 화면도 휴대폰에서 옆으로 밀리지 않는다', async ({ page }) => {
-  await page.setViewportSize(PHONE);
+test('선생님 화면도 휴대폰에서 옆으로 밀리지 않는다', async ({ browser }) => {
+  const page = await device(browser, PHONE);
   await page.goto('#/host');
   await expectNoSideScroll(page);
-  await page.getByRole('button', { name: '첫 문제 시작' }).click();
+  await openRoom(page);
+  await expectNoSideScroll(page);
+  await ask(page, '얼마나 이해했나요?', OPTIONS);
   await page.getByRole('button', { name: '결과 보이기' }).click();
   await expectNoSideScroll(page);
   // 보기 글자가 한 글자씩 세로로 꺾이지 않아야 한다.

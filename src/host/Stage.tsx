@@ -1,0 +1,97 @@
+import { backend, type LiveQuestion, type Room } from '../data';
+import { useAnswers } from '../data/hooks';
+import { RoomCode } from '../ui/RoomCode';
+import { PRIMARY, SECONDARY } from './buttons';
+import { ChoiceResult } from './ChoiceResult';
+import { tallyChoices } from './tally';
+import { useAction } from './useAction';
+
+/** 문제를 진행하는 공유 화면 */
+export function Stage({ room, live }: { room: Room; live: LiveQuestion }) {
+  const { values, failed } = useAnswers(room.code, live.questionId);
+  const { busy, error, run } = useAction();
+  const problem = failed ? '응답을 받지 못하고 있습니다. 화면을 새로고침해 주세요.' : error;
+  const change = (next: Partial<Pick<LiveQuestion, 'open' | 'showResult'>>) =>
+    void run(() => backend.updateLive(room.code, next));
+
+  return (
+    <main className="flex min-h-dvh flex-col">
+      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-line bg-surface px-[clamp(1.25rem,4vw,4rem)] py-4">
+        <div className="flex items-center gap-4">
+          <span className="text-2xl font-semibold">방 번호</span>
+          <RoomCode code={room.code} size="small" />
+        </div>
+        <div className="flex items-center gap-8 text-2xl font-semibold">
+          <span className={live.open ? 'text-open' : 'text-ink-soft'}>
+            <span
+              aria-hidden
+              className={`mr-3 inline-block size-4 rounded-full ${live.open ? 'bg-open' : 'border-2 border-ink-soft'}`}
+            />
+            {live.open ? '답변 받는 중' : '마감'}
+          </span>
+          <span>
+            응답{' '}
+            <strong data-testid="answer-count" className="text-4xl tabular-nums">
+              {values.length}
+            </strong>
+            명
+          </span>
+        </div>
+      </header>
+
+      <section className="flex flex-1 flex-col px-[clamp(1.25rem,4vw,4rem)] py-[clamp(1.5rem,4vh,3rem)]">
+        <h1 className="mb-8 text-3xl leading-tight sm:text-[clamp(2.5rem,4vw,4.5rem)] font-bold text-balance">
+          {live.text}
+        </h1>
+        <ChoiceResult rows={tallyChoices(live.options, values)} showResult={live.showResult} />
+      </section>
+
+      <footer className="border-t border-line bg-surface px-[clamp(1.25rem,4vw,4rem)] py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p role="alert" className="text-xl font-semibold text-danger">
+            {problem}
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              className={SECONDARY}
+              disabled={busy}
+              onClick={() => change({ showResult: !live.showResult })}
+            >
+              {live.showResult ? '결과 숨기기' : '결과 보이기'}
+            </button>
+            {live.open ? (
+              <button
+                type="button"
+                className={PRIMARY}
+                disabled={busy}
+                onClick={() => change({ open: false })}
+              >
+                답변 마감
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={SECONDARY}
+                  disabled={busy}
+                  onClick={() => change({ open: true })}
+                >
+                  다시 받기
+                </button>
+                <button
+                  type="button"
+                  className={PRIMARY}
+                  disabled={busy}
+                  onClick={() => void run(() => backend.endQuestion(room.code))}
+                >
+                  새 문제 내기
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </footer>
+    </main>
+  );
+}
