@@ -20,7 +20,7 @@
 | 디자인 | Tailwind CSS, 움직임은 Motion |
 | 주소 이동 | React Router의 `HashRouter` |
 | 데이터와 로그인 | Cloud Firestore(Standard 버전), Firebase Authentication(교사용 Google) |
-| 차트 | Recharts |
+| 차트 | 직접 그린 SVG와 HTML (라이브러리 없음) |
 | 워드클라우드 | d3-cloud |
 | QR | qrcode.react |
 | 자동 시험 | Vitest, Playwright, Firebase 에뮬레이터 |
