@@ -1,0 +1,23 @@
+import { lazy, Suspense } from 'react';
+import { HashRouter, Navigate, Route, Routes } from 'react-router';
+import { JoinPage } from './student/JoinPage';
+import { StudentRoomPage } from './student/StudentRoomPage';
+import { Message } from './ui/Message';
+
+// 학생 휴대폰이 교사 화면 코드를 내려받지 않도록 따로 불러온다.
+const HostPage = lazy(() => import('./host/HostPage'));
+
+export function App() {
+  return (
+    <HashRouter>
+      <Suspense fallback={<Message title="불러오는 중" />}>
+        <Routes>
+          <Route path="/" element={<JoinPage />} />
+          <Route path="/r/:code" element={<StudentRoomPage />} />
+          <Route path="/host" element={<HostPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </HashRouter>
+  );
+}
