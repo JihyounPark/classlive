@@ -3,13 +3,23 @@ import { useAnswers } from '../data/hooks';
 import { RoomCode } from '../ui/RoomCode';
 import { PRIMARY, SECONDARY } from './buttons';
 import { ChoiceResult } from './ChoiceResult';
+import { PieResult } from './PieResult';
 import { tallyChoices } from './tally';
 import { useAction } from './useAction';
+import { useChoiceView } from './useChoiceView';
+import { ViewSwitch } from './ViewSwitch';
+
+const CHOICE_VIEWS = [
+  { value: 'bar', label: '막대' },
+  { value: 'pie', label: '원' },
+] as const;
 
 /** 문제를 진행하는 공유 화면 */
 export function Stage({ room, live }: { room: Room; live: LiveQuestion }) {
   const { values, failed } = useAnswers(room.code, live.questionId);
   const { busy, error, run } = useAction();
+  const [view, setView] = useChoiceView();
+  const rows = tallyChoices(live.options, values);
   const problem = failed ? '응답을 받지 못하고 있습니다. 화면을 새로고침해 주세요.' : error;
   const change = (next: Partial<Pick<LiveQuestion, 'open' | 'showResult'>>) =>
     void run(() => backend.updateLive(room.code, next));
@@ -40,10 +50,19 @@ export function Stage({ room, live }: { room: Room; live: LiveQuestion }) {
       </header>
 
       <section className="flex flex-1 flex-col px-[clamp(1.25rem,4vw,4rem)] py-[clamp(1.5rem,4vh,3rem)]">
-        <h1 className="mb-8 text-3xl leading-tight sm:text-[clamp(2.5rem,4vw,4.5rem)] font-bold text-balance">
-          {live.text}
-        </h1>
-        <ChoiceResult rows={tallyChoices(live.options, values)} showResult={live.showResult} />
+        <div className="mb-8 flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+          <h1 className="min-w-0 flex-1 basis-80 text-3xl leading-tight sm:text-[clamp(2.5rem,4vw,4.5rem)] font-bold text-balance">
+            {live.text}
+          </h1>
+          {live.showResult && (
+            <ViewSwitch label="차트 모양" options={CHOICE_VIEWS} value={view} onChange={setView} />
+          )}
+        </div>
+        {live.showResult && view === 'pie' ? (
+          <PieResult rows={rows} />
+        ) : (
+          <ChoiceResult rows={rows} showResult={live.showResult} />
+        )}
       </section>
 
       <footer className="border-t border-line bg-surface px-[clamp(1.25rem,4vw,4rem)] py-4">

@@ -72,6 +72,14 @@ test('다른 기기의 답이 선생님 화면에 바로 모인다', async ({ br
   await expect(host.getByRole('listitem').filter({ hasText: '조금 헷갈려요' })).toContainText('2명');
   await expect(host.getByRole('listitem').filter({ hasText: '완전히' })).toContainText('0명');
 
+  // 원그래프로 바꿔도 같은 결과가 보이고, 새로고침해도 고른 모양이 남는다.
+  await host.getByRole('button', { name: '원', exact: true }).click();
+  await expect(host.getByRole('img', { name: '원그래프' })).toBeVisible();
+  await expect(host.getByRole('listitem').filter({ hasText: '조금 헷갈려요' })).toContainText('2명');
+  await host.reload();
+  await expect(host.getByRole('img', { name: '원그래프' })).toBeVisible();
+  await host.getByRole('button', { name: '막대', exact: true }).click();
+
   // 새로고침해도 낸 답과 진행 중이던 문제가 남는다.
   await phone.reload();
   await expect(phone.getByRole('radio', { name: '조금 헷갈려요' })).toBeChecked();
@@ -153,6 +161,10 @@ test('공유 화면은 1280×720에서 스크롤 없이 크게 보인다', async
     .getByRole('heading', { level: 1 })
     .evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
   expect(size).toBeGreaterThanOrEqual(40);
+  // 원그래프도 한 화면에 들어간다.
+  await page.getByRole('button', { name: '원', exact: true }).click();
+  await expect(page.getByRole('img', { name: '원그래프' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(SCREEN.height);
 });
 
 test('선생님 화면도 휴대폰에서 옆으로 밀리지 않는다', async ({ browser }) => {
@@ -164,6 +176,9 @@ test('선생님 화면도 휴대폰에서 옆으로 밀리지 않는다', async 
   await ask(page, '얼마나 이해했나요?', OPTIONS);
   await page.getByRole('button', { name: '결과 보이기' }).click();
   await expectNoSideScroll(page);
+  await page.getByRole('button', { name: '원', exact: true }).click();
+  await expectNoSideScroll(page);
+  await page.getByRole('button', { name: '막대', exact: true }).click();
   // 보기 글자가 한 글자씩 세로로 꺾이지 않아야 한다.
   const box = await page.getByText('완전히 이해했어요').boundingBox();
   expect(box!.height).toBeLessThan(60);
