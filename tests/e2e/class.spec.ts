@@ -22,16 +22,33 @@ async function openRoom(host: Page): Promise<string> {
   await host.getByRole('button', { name: '구글로 로그인' }).click();
   await host.getByLabel('수업 이름').fill('시험 수업');
   await host.getByRole('button', { name: '방 만들기' }).click();
-  await expect(host.getByRole('button', { name: '문제 시작' })).toBeVisible();
+  await expect(host.getByRole('link', { name: '문제 만들기' })).toBeVisible();
   return host.url().slice(-4);
 }
 
-async function ask(host: Page, text: string, options: string[]) {
+/** 입장 화면에서 문제 목록으로 간다. */
+async function openEditor(host: Page) {
+  await host.getByRole('link', { name: /^문제 (만들기|목록)/ }).click();
+  await expect(host.getByRole('heading', { name: '문제 목록' })).toBeVisible();
+}
+
+async function write(host: Page, text: string, options: string[]) {
   await host.getByLabel('문제', { exact: true }).fill(text);
   for (const [index, option] of options.entries()) {
     await host.getByLabel(`보기 ${index + 1}`).fill(option);
   }
-  await host.getByRole('button', { name: '문제 시작' }).click();
+}
+
+async function save(host: Page, text: string, options: string[]) {
+  await write(host, text, options);
+  await host.getByRole('button', { name: '목록에 저장' }).click();
+  await expect(host.getByRole('listitem').filter({ hasText: text })).toBeVisible();
+}
+
+async function ask(host: Page, text: string, options: string[]) {
+  await openEditor(host);
+  await write(host, text, options);
+  await host.getByRole('button', { name: '저장하고 바로 시작' }).click();
   await expect(host.getByRole('heading', { name: text })).toBeVisible();
 }
 
@@ -93,7 +110,7 @@ test('다른 기기의 답이 선생님 화면에 바로 모인다', async ({ br
   await expect(phone.getByRole('radio', { name: '조금 헷갈려요' })).toBeChecked();
 
   // 새 문제에서는 처음부터 다시 답한다.
-  await host.getByRole('button', { name: '새 문제 내기' }).click();
+  await host.getByRole('button', { name: '문제 끝내기' }).click();
   await expect(phone.getByText('곧 문제가 시작됩니다')).toBeVisible();
   await ask(host, 'CSS는 글자 색을 바꾼다.', ['O', 'X']);
   await expect(phone.getByRole('radio')).toHaveCount(2);
@@ -118,7 +135,7 @@ test('쓰던 방을 다시 열 수 있고, 없는 방은 알려 준다', async (
   const code = await openRoom(page);
   await page.getByRole('link', { name: '다른 방' }).click();
   await page.getByRole('link', { name: `최근에 연 ${code}번 방` }).click();
-  await expect(page.getByRole('button', { name: '문제 시작' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '문제 만들기' })).toBeVisible();
   await page.goto('#/host/0000');
   await expect(page.getByText('0000번 방을 열 수 없습니다')).toBeVisible();
 });
@@ -146,12 +163,12 @@ test('인터넷이 없으면 알리고, 연결되면 저절로 들어간다', as
 test('공유 화면은 1280×720에서 스크롤 없이 크게 보인다', async ({ browser }) => {
   const page = await device(browser, SCREEN);
   const room = await openRoom(page);
-  // 방 번호가 잘리거나 문제 입력란에 가려지지 않아야 한다.
+  // QR과 방 번호가 겹치거나 잘리지 않고, 스크롤 없이 보여야 한다.
+  const qr = (await page.getByRole('img', { name: `${room}번 방 입장 QR 코드` }).boundingBox())!;
   const number = (await page.getByRole('img', { name: `방 번호 ${room}` }).boundingBox())!;
-  const form = (await page.getByLabel('문제', { exact: true }).boundingBox())!;
-  const last = (await page.getByRole('img', { name: `방 번호 ${room}` }).locator('span').last().boundingBox())!;
-  expect(number.x).toBeGreaterThanOrEqual(0);
-  expect(last.x + last.width).toBeLessThan(form.x);
+  expect(qr.width).toBeGreaterThanOrEqual(400);
+  expect(qr.x + qr.width).toBeLessThan(number.x);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(SCREEN.height);
   await ask(page, '오늘 수업, 지금까지 얼마나 이해했나요?', OPTIONS);
   await page.getByRole('button', { name: '결과 보이기' }).click();
   await expect(page.getByText('%')).toHaveCount(4);
@@ -173,6 +190,9 @@ test('선생님 화면도 휴대폰에서 옆으로 밀리지 않는다', async 
   await expectNoSideScroll(page);
   await openRoom(page);
   await expectNoSideScroll(page);
+  await openEditor(page);
+  await expectNoSideScroll(page);
+  await page.getByRole('link', { name: '입장 화면' }).click();
   await ask(page, '얼마나 이해했나요?', OPTIONS);
   await page.getByRole('button', { name: '결과 보이기' }).click();
   await expectNoSideScroll(page);
@@ -187,9 +207,10 @@ test('선생님 화면도 휴대폰에서 옆으로 밀리지 않는다', async 
 test('척도 문제는 점수 분포와 평균을 보여 준다', async ({ browser }) => {
   const host = await device(browser, SCREEN);
   const code = await openRoom(host);
+  await openEditor(host);
   await host.getByRole('button', { name: '척도 1~5' }).click();
   await host.getByLabel('문제', { exact: true }).fill('오늘 수업이 도움이 됐나요?');
-  await host.getByRole('button', { name: '문제 시작' }).click();
+  await host.getByRole('button', { name: '저장하고 바로 시작' }).click();
   const phones = [await device(browser, PHONE), await device(browser, PHONE)];
   for (const [index, phone] of phones.entries()) {
     await phone.goto(`#/r/${code}`);
@@ -207,9 +228,10 @@ test('척도 문제는 점수 분포와 평균을 보여 준다', async ({ brows
 test('주관식 답은 워드클라우드로 모이고, 선생님이 숨길 수 있다', async ({ browser }) => {
   const host = await device(browser, SCREEN);
   const code = await openRoom(host);
+  await openEditor(host);
   await host.getByRole('button', { name: '주관식' }).click();
   await host.getByLabel('문제', { exact: true }).fill('오늘 수업을 한 단어로?');
-  await host.getByRole('button', { name: '문제 시작' }).click();
+  await host.getByRole('button', { name: '저장하고 바로 시작' }).click();
 
   const texts = ['웹 앱', '웹앱 ', '어려워요'];
   const phones: Page[] = [];
@@ -242,4 +264,112 @@ test('주관식 답은 워드클라우드로 모이고, 선생님이 숨길 수 
   // 새로고침한 휴대폰에는 낸 답이 그대로 남는다.
   await phones[2]!.reload();
   await expect(phones[2]!.getByLabel('내 답')).toHaveValue('어려워요');
+});
+
+/** 화면에 그려진 QR 코드를 사진으로 찍어 읽는다. */
+async function readQr(page: Page, name: string): Promise<string | undefined> {
+  const shot = (await page.getByRole('img', { name }).screenshot()).toString('base64');
+  await page.addScriptTag({ path: 'node_modules/jsqr/dist/jsQR.js' });
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [image.width, image.height];
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height);
+    const read = (window as unknown as { jsQR: (...args: unknown[]) => { data: string } | null }).jsQR;
+    return read(pixels.data, image.width, image.height)?.data;
+  }, shot);
+}
+
+test('QR 코드를 찍으면 그 방으로 들어온다', async ({ browser }) => {
+  const host = await device(browser, SCREEN);
+  const code = await openRoom(host);
+  const name = `${code}번 방 입장 QR 코드`;
+  const address = await readQr(host, name);
+  expect(address).toBe(`http://localhost:4174/#/r/${code}`);
+  const phone = await device(browser, PHONE);
+  await phone.goto(address!);
+  await expect(phone.getByText('곧 문제가 시작됩니다')).toBeVisible();
+
+  // 문제를 진행하는 중에도 늦게 온 학생에게 QR을 띄울 수 있다.
+  await ask(host, '늦게 왔나요?', ['O', 'X']);
+  await host.getByRole('button', { name: 'QR 보기' }).click();
+  expect(await readQr(host, name)).toBe(address);
+  await host.getByRole('button', { name: '닫기' }).click();
+  await expect(host.getByRole('dialog')).toHaveCount(0);
+});
+
+test('문제를 미리 써 두고 고치고 지우고 순서를 바꿔 차례로 낸다', async ({ browser }) => {
+  const host = await device(browser, SCREEN);
+  const code = await openRoom(host);
+  await openEditor(host);
+  await save(host, '첫째 문제', ['O', 'X']);
+  await save(host, '둘째 문제', ['O', 'X']);
+  await save(host, '지울 문제', ['O', 'X']);
+  const items = host.getByRole('listitem');
+  await host.getByRole('button', { name: '2번 문제 위로' }).click();
+  await expect(items.nth(0)).toContainText('둘째 문제');
+  await host.getByRole('button', { name: '3번 문제 삭제' }).click();
+  await expect(host.getByRole('dialog')).toContainText('받은 답 0개');
+  await host.getByRole('button', { name: '문제 지우기' }).click();
+  await expect(items).toHaveCount(2);
+  await items.nth(1).getByRole('button', { name: '고치기' }).click();
+  await host.getByLabel('문제', { exact: true }).fill('첫째 문제 (고침)');
+  await host.getByRole('button', { name: '고친 내용 저장' }).click();
+  await expect(items.nth(1)).toContainText('첫째 문제 (고침)');
+
+  // 입장 화면은 아직 내지 않은 문제를 보여 주지 않는다.
+  await host.getByRole('link', { name: '입장 화면' }).click();
+  await expect(host.getByRole('link', { name: '문제 목록 (2개)' })).toBeVisible();
+  await expect(host.getByText('둘째 문제')).toHaveCount(0);
+  const phone = await device(browser, PHONE);
+  await phone.goto(`#/r/${code}`);
+  await host.getByRole('button', { name: '1번 문제 시작' }).click();
+  await answer(phone, 'O');
+  await host.getByRole('button', { name: '답변 마감' }).click();
+  await host.getByRole('button', { name: '다음 문제 (2번)' }).click();
+  await expect(host.getByRole('heading', { name: '첫째 문제 (고침)' })).toBeVisible();
+  await answer(phone, 'X');
+  await host.getByRole('button', { name: '답변 마감' }).click();
+  await expect(host.getByRole('button', { name: /^다음 문제/ })).toHaveCount(0);
+  await host.getByRole('button', { name: '문제 끝내기' }).click();
+
+  // 보기를 바꾸면 받은 답이 지워진다고 먼저 묻는다.
+  await openEditor(host);
+  await items.nth(0).getByRole('button', { name: '고치기' }).click();
+  await host.getByLabel('보기 2').fill('아니오');
+  await host.getByRole('button', { name: '고친 내용 저장' }).click();
+  await expect(host.getByRole('dialog')).toContainText('받은 답 1개');
+  await host.getByRole('button', { name: '취소' }).last().click();
+  await expect(items.nth(0)).toContainText('O / X');
+  await host.getByRole('button', { name: '고친 내용 저장' }).click();
+  await host.getByRole('button', { name: '지우고 고치기' }).click();
+  await expect(items.nth(0)).toContainText('O / 아니오');
+  await expect(items.nth(0)).not.toContainText('낸 문제');
+
+  // 답 전체 삭제: 문제는 남고 처음부터 다시 낼 수 있다.
+  await host.getByRole('button', { name: '답 전체 삭제' }).click();
+  await expect(host.getByRole('dialog')).toContainText('답 1개');
+  await host.getByRole('button', { name: '답 지우기' }).click();
+  await expect(host.getByText('답을 모두 지웠습니다.')).toBeVisible();
+  await expect(host.getByText('낸 문제')).toHaveCount(0);
+  await expect(items).toHaveCount(2);
+  await items.nth(1).getByRole('button', { name: '시작' }).click();
+  await expect(host.getByTestId('answer-count')).toHaveText('0');
+  await answer(phone, 'O');
+  await expect(host.getByTestId('answer-count')).toHaveText('1');
+  await host.getByRole('button', { name: '답변 마감' }).click();
+  await host.getByRole('button', { name: '문제 끝내기' }).click();
+
+  // 방 삭제
+  await openEditor(host);
+  await host.getByRole('button', { name: '방 삭제' }).click();
+  await expect(host.getByRole('dialog')).toContainText('문제 2개, 받은 답 1개');
+  await host.getByRole('button', { name: '방 지우기' }).click();
+  await expect(host.getByRole('heading', { name: '새 방 만들기' })).toBeVisible();
+  await expect(host.getByRole('link', { name: `최근에 연 ${code}번 방` })).toHaveCount(0);
+  await expect(phone.getByText(`${code}번 방을 찾을 수 없습니다`)).toBeVisible();
 });

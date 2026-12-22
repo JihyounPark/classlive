@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { backend, type LiveQuestion, type Room } from '../data';
-import { useAnswers } from '../data/hooks';
+import { useAnswers, useQuestions } from '../data/hooks';
 import { RoomCode } from '../ui/RoomCode';
 import { PRIMARY, SECONDARY } from './buttons';
 import { ChoiceResult } from './ChoiceResult';
+import { Dialog } from './Dialog';
+import { JoinQr } from './JoinQr';
 import { PieResult } from './PieResult';
 import { ScaleResult } from './ScaleResult';
 import { ShortResult } from './ShortResult';
@@ -21,6 +24,12 @@ export function Stage({ room, live }: { room: Room; live: LiveQuestion }) {
   const { values, failed } = useAnswers(room.code, live.questionId);
   const { busy, error, run } = useAction();
   const [view, setView] = useChoiceView();
+  const [showQr, setShowQr] = useState(false);
+  const { questions } = useQuestions(room.code);
+  // 지금 문제 뒤에서 아직 내지 않은 첫 문제
+  const at = questions?.findIndex((question) => question.id === live.questionId) ?? -1;
+  const nextIndex = questions?.findIndex((question, i) => i > at && !question.asked) ?? -1;
+  const next = questions?.[nextIndex];
   const rows = live.type === 'choice' ? tallyChoices(live.options, values) : [];
   const problem = failed ? '응답을 받지 못하고 있습니다. 화면을 새로고침해 주세요.' : error;
   const change = (next: Partial<Pick<LiveQuestion, 'open' | 'showResult'>>) =>
@@ -52,6 +61,13 @@ export function Stage({ room, live }: { room: Room; live: LiveQuestion }) {
         <div className="flex items-center gap-4">
           <span className="text-2xl font-semibold">방 번호</span>
           <RoomCode code={room.code} size="small" />
+          <button
+            type="button"
+            className="min-h-12 text-xl font-semibold text-accent-deep underline underline-offset-4"
+            onClick={() => setShowQr(true)}
+          >
+            QR 보기
+          </button>
         </div>
         <div className="flex items-center gap-8 text-2xl font-semibold">
           <span className={live.open ? 'text-open' : 'text-ink-soft'}>
@@ -118,17 +134,39 @@ export function Stage({ room, live }: { room: Room; live: LiveQuestion }) {
                 </button>
                 <button
                   type="button"
-                  className={PRIMARY}
+                  className={next ? SECONDARY : PRIMARY}
                   disabled={busy}
                   onClick={() => void run(() => backend.endQuestion(room.code))}
                 >
-                  새 문제 내기
+                  문제 끝내기
                 </button>
+                {next && (
+                  <button
+                    type="button"
+                    className={PRIMARY}
+                    disabled={busy}
+                    onClick={() => void run(() => backend.startQuestion(room.code, next))}
+                  >
+                    다음 문제 ({nextIndex + 1}번)
+                  </button>
+                )}
               </>
             )}
           </div>
         </div>
       </footer>
+
+      {showQr && (
+        <Dialog label="입장 QR 코드" onClose={() => setShowQr(false)} className="max-w-fit">
+          <div className="flex flex-col items-center gap-4">
+            <JoinQr code={room.code} className="w-[min(70dvh,75vw)]" />
+            <RoomCode code={room.code} size="small" />
+            <button type="button" className={SECONDARY} onClick={() => setShowQr(false)}>
+              닫기
+            </button>
+          </div>
+        </Dialog>
+      )}
     </main>
   );
 }

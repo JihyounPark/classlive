@@ -40,6 +40,7 @@ export function JoinPage() {
 
       <footer className="border-t border-line pt-5 text-base text-ink-soft">
         <p>로그인 없이 참여하며, 이름과 연락처를 받지 않습니다.</p>
+        <p className="mt-1">낸 답은 선생님이 삭제할 때까지 보관됩니다.</p>
         <Link
           to="/host"
           className="mt-1 inline-flex min-h-12 items-center font-semibold text-accent-deep underline underline-offset-4"

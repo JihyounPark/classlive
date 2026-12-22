@@ -9,7 +9,11 @@ import {
 import {
   arrayUnion,
   collection,
+  deleteDoc,
+  deleteField,
   doc,
+  getCountFromServer,
+  getDocsFromServer,
   onSnapshot,
   runTransaction,
   serverTimestamp,
@@ -18,20 +22,25 @@ import {
   writeBatch,
   type DocumentData,
   type DocumentReference,
+  type WriteBatch,
   type Firestore,
 } from 'firebase/firestore';
 import {
   AnswerClosedError,
   SignInError,
   type QuizBackend,
+  type QuestionDraft,
   type RoomState,
+  type SavedQuestion,
   type Unsubscribe,
 } from '../types';
 import { studentDb, teacherClient, USE_EMULATOR } from './client';
-import { parseAnswer, parseHidden, parseRoom } from './parse';
+import { parseAnswer, parseHidden, parseQuestion, parseRoom } from './parse';
 import { studentId } from './student-id';
 
 const CODE_ATTEMPTS = 20;
+/** 한 번에 묶어 쓸 수 있는 문서 수(500)보다 작게 */
+const BATCH_SIZE = 400;
 
 const roomRef = (db: Firestore, code: string) => doc(db, 'rooms', code);
 const questionsRef = (db: Firestore, code: string) => collection(db, 'rooms', code, 'questions');
@@ -78,6 +87,42 @@ function settled(ref: DocumentReference): Promise<void> {
 
 const isCode = (code: string) => /^\d{4}$/.test(code);
 const randomCode = () => String(1000 + Math.floor(Math.random() * 9000));
+
+/** 문서를 여러 묶음으로 나눠 차례로 처리한다. */
+async function inBatches(
+  db: Firestore,
+  refs: DocumentReference[],
+  apply: (batch: WriteBatch, ref: DocumentReference) => void,
+) {
+  for (let i = 0; i < refs.length; i += BATCH_SIZE) {
+    const batch = writeBatch(db);
+    for (const ref of refs.slice(i, i + BATCH_SIZE)) apply(batch, ref);
+    await batch.commit();
+  }
+}
+
+/** 서버에 있는 답을 모두 지운다. 이 기기에 남은 목록만 보고 지우면 빠지는 답이 생긴다. */
+async function deleteAnswers(db: Firestore, code: string, questionId: string) {
+  const answers = await getDocsFromServer(answersRef(db, code, questionId));
+  await inBatches(
+    db,
+    answers.docs.map((answer) => answer.ref),
+    (batch, ref) => batch.delete(ref),
+  );
+}
+
+/** 새 답이 들어오지 않게 진행 중인 문제부터 내린 뒤, 모든 문제의 답을 지운다. */
+async function deleteAllAnswers(db: Firestore, code: string) {
+  await updateDoc(roomRef(db, code), { live: null });
+  const questions = await getDocsFromServer(questionsRef(db, code));
+  for (const question of questions.docs) await deleteAnswers(db, code, question.id);
+  return questions.docs.map((question) => question.ref);
+}
+
+const sameAnswers = (a: QuestionDraft, b: QuestionDraft) =>
+  a.type === b.type &&
+  // 척도의 보기는 1점과 5점의 뜻이라 바꿔도 받은 점수는 그대로다.
+  (a.type !== 'choice' || JSON.stringify(a.options) === JSON.stringify(b.options));
 
 function teacherUid(): string {
   const uid = teacherClient().auth.currentUser?.uid;
@@ -208,15 +253,88 @@ export function createFirebaseBackend(): QuizBackend {
       await updateDoc(doc(questionsRef(teacherClient().db, code), questionId), { hidden: [] });
     },
 
-    async startQuestion(code, { type, text, options }) {
+    watchQuestions(code, onChange, onError) {
+      return onSnapshot(
+        questionsRef(teacherClient().db, code),
+        (snapshot) =>
+          onChange(
+            snapshot.docs
+              .map((question) => parseQuestion(question.id, question.data()))
+              .filter((question): question is SavedQuestion => question !== null)
+              .sort((a, b) => a.order - b.order),
+          ),
+        onError,
+      );
+    },
+
+    async addQuestion(code, { type, text, options }) {
+      const ref = doc(questionsRef(teacherClient().db, code));
+      const order = Date.now();
+      await setDoc(ref, { order, type, text, options });
+      return { id: ref.id, order, type, text, options, asked: false };
+    },
+
+    async updateQuestion(code, question, { type, text, options }) {
       const { db } = teacherClient();
-      const question = doc(questionsRef(db, code));
+      const ref = doc(questionsRef(db, code), question.id);
+      if (sameAnswers(question, { type, text, options })) {
+        await updateDoc(ref, { type, text, options });
+        return;
+      }
+      await deleteAnswers(db, code, question.id);
+      await updateDoc(ref, { type, text, options, hidden: [], askedAt: deleteField() });
+    },
+
+    async deleteQuestion(code, questionId) {
+      const { db } = teacherClient();
+      // 문서를 지워도 그 아래 답은 남으므로 답부터 지운다.
+      await deleteAnswers(db, code, questionId);
+      await deleteDoc(doc(questionsRef(db, code), questionId));
+    },
+
+    async swapQuestions(code, a, b) {
+      const { db } = teacherClient();
       const batch = writeBatch(db);
-      batch.set(question, { order: Date.now(), type, text, options });
+      batch.update(doc(questionsRef(db, code), a.id), { order: b.order });
+      batch.update(doc(questionsRef(db, code), b.id), { order: a.order });
+      await batch.commit();
+    },
+
+    async startQuestion(code, { id, type, text, options }) {
+      const { db } = teacherClient();
+      const batch = writeBatch(db);
+      batch.update(doc(questionsRef(db, code), id), { askedAt: Date.now() });
       batch.update(roomRef(db, code), {
-        live: { questionId: question.id, type, text, options, open: true, showResult: false },
+        live: { questionId: id, type, text, options, open: true, showResult: false },
       });
       await batch.commit();
+    },
+
+    async countAnswers(code, questionId) {
+      const { db } = teacherClient();
+      const ids = questionId
+        ? [questionId]
+        : (await getDocsFromServer(questionsRef(db, code))).docs.map((question) => question.id);
+      const counts = await Promise.all(
+        ids.map(async (id) => (await getCountFromServer(answersRef(db, code, id))).data().count),
+      );
+      return counts.reduce((sum, count) => sum + count, 0);
+    },
+
+    async clearAnswers(code) {
+      const { db } = teacherClient();
+      const questions = await deleteAllAnswers(db, code);
+      // 숨긴 단어에도 학생이 쓴 글자가 있으므로 함께 지운다.
+      await inBatches(db, questions, (batch, ref) =>
+        batch.update(ref, { hidden: [], askedAt: deleteField() }),
+      );
+    },
+
+    async deleteRoom(code) {
+      const { db } = teacherClient();
+      const questions = await deleteAllAnswers(db, code);
+      await inBatches(db, questions, (batch, ref) => batch.delete(ref));
+      await deleteDoc(roomRef(db, code));
     },
 
     async updateLive(code, change) {

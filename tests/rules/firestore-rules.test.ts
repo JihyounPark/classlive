@@ -9,12 +9,14 @@ import {
   collection,
   deleteDoc,
   doc,
+  getCountFromServer,
   getDoc,
   getDocs,
   onSnapshot,
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 
@@ -113,4 +115,21 @@ test('학생 120명이 동시에 내도 선생님 화면에 모두 도착한다'
   );
   await expect.poll(() => seen, { timeout: 20_000 }).toBe(120);
   stop();
+});
+
+test('선생님은 답 120개를 세고 한 번에 지운 뒤 문제와 방을 지운다', async () => {
+  await assertSucceeds(setDoc(doc(db('t'), `${ROOM}/questions/q1`), { text: '문제' }));
+  await Promise.all(
+    Array.from({ length: 120 }, (_, i) =>
+      setDoc(doc(db(`s${i}`), `${ANSWERS}/${id(300 + i)}`), answer(0)),
+    ),
+  );
+  const teacher = db('t');
+  expect((await getCountFromServer(collection(teacher, ANSWERS))).data().count).toBe(120);
+  await assertFails(getCountFromServer(collection(db('a'), ANSWERS)));
+  const batch = writeBatch(teacher);
+  for (const found of (await getDocs(collection(teacher, ANSWERS))).docs) batch.delete(found.ref);
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(deleteDoc(doc(teacher, `${ROOM}/questions/q1`)));
+  await assertSucceeds(deleteDoc(doc(teacher, ROOM)));
 });

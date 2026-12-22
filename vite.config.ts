@@ -14,7 +14,11 @@ function completeLicenses(): Plugin {
     apply: 'build',
     enforce: 'post',
     writeBundle({ dir }) {
-      const texts = ['node_modules/pretendard/dist/LICENSE.txt', 'licenses/Apache-2.0.txt'].map((name) =>
+      const texts = [
+        'node_modules/pretendard/dist/LICENSE.txt',
+        'licenses/Apache-2.0.txt',
+        'licenses/qrcodegen-MIT.txt',
+      ].map((name) =>
         readFileSync(new URL(`./${name}`, import.meta.url), 'utf8'),
       );
       appendFileSync(join(dir!, LICENSES), ['', ...texts].join('\n\n---\n\n'));

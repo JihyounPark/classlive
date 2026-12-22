@@ -16,3 +16,11 @@ export function saveLastRoom(code: string) {
     // 기억하지 못해도 방 번호를 넣어 다시 열 수 있다.
   }
 }
+
+export function forgetLastRoom(code: string) {
+  try {
+    if (localStorage.getItem(KEY) === code) localStorage.removeItem(KEY);
+  } catch {
+    // 남아 있어도 열면 없는 방이라고 알려 준다.
+  }
+}

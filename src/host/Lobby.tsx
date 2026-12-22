@@ -1,13 +1,23 @@
 import { Link } from 'react-router';
-import type { Room } from '../data';
+import { backend, type Room } from '../data';
+import { useQuestions } from '../data/hooks';
 import { RoomCode } from '../ui/RoomCode';
-import { QuestionForm } from './QuestionForm';
+import { PRIMARY, SECONDARY } from './buttons';
+import { JoinQr } from './JoinQr';
+import { useAction } from './useAction';
 
-/** 학생들이 입장하는 동안 띄워 두고, 문제를 쓰는 화면 */
+/** 학생들이 입장하는 동안 띄워 두는 공유 화면. 아직 내지 않은 문제는 보여 주지 않는다. */
 export function Lobby({ room }: { room: Room }) {
   const address = `${location.host}${location.pathname}`.replace(/\/$/, '');
+  const { questions, failed } = useQuestions(room.code);
+  const { busy, error, run } = useAction();
+  const index = questions?.findIndex((question) => !question.asked) ?? -1;
+  const next = questions?.[index];
+  const edit = `/host/${room.code}/edit`;
+  const problem = failed ? '문제를 읽지 못했습니다. 화면을 새로고침해 주세요.' : error;
+
   return (
-    <main className="flex min-h-dvh flex-col px-[clamp(1.25rem,4vw,4rem)] py-8">
+    <main className="flex min-h-dvh flex-col px-[clamp(1.25rem,4vw,4rem)] py-6">
       <div className="flex items-center justify-between gap-6">
         <p className="min-w-0 text-2xl font-bold">{room.title}</p>
         <Link
@@ -17,18 +27,39 @@ export function Lobby({ room }: { room: Room }) {
           다른 방
         </Link>
       </div>
-      <div className="my-auto grid grid-cols-1 items-center gap-12 py-8 lg:grid-cols-2 lg:gap-16">
-        <section className="flex min-w-0 flex-col items-center gap-6 text-center">
+      <div className="my-auto grid grid-cols-1 items-center gap-10 py-6 lg:grid-cols-2 lg:gap-16">
+        <JoinQr code={room.code} className="w-full max-w-[min(100%,68dvh)] justify-self-center" />
+        <section className="flex min-w-0 flex-col items-center gap-5 text-center">
           <h1 className="text-[clamp(1.75rem,2.6vw,3rem)] leading-snug font-bold">
-            휴대폰으로 접속해
-            <br />방 번호를 입력하세요
+            카메라로 QR을 찍거나
+            <br />
+            접속해 방 번호를 입력하세요
           </h1>
-          <RoomCode code={room.code} size="large" />
           <p className="text-[clamp(1.375rem,2vw,2.25rem)] font-semibold break-all text-accent-deep">
             {address}
           </p>
+          <RoomCode code={room.code} size="large" />
+          {questions && (
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+              {next && (
+                <button
+                  type="button"
+                  className={PRIMARY}
+                  disabled={busy}
+                  onClick={() => void run(() => backend.startQuestion(room.code, next))}
+                >
+                  {index + 1}번 문제 시작
+                </button>
+              )}
+              <Link to={edit} className={`${next ? SECONDARY : PRIMARY} flex items-center`}>
+                {questions.length ? `문제 목록 (${questions.length}개)` : '문제 만들기'}
+              </Link>
+            </div>
+          )}
+          <p role="alert" className="text-lg font-semibold text-danger">
+            {problem}
+          </p>
         </section>
-        <QuestionForm code={room.code} />
       </div>
     </main>
   );

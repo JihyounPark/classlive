@@ -138,6 +138,7 @@ export function AnswerForm({ room, live }: { room: Room; live: LiveQuestion }) {
         <h1 className="mt-3 text-[1.75rem] leading-snug font-bold">{live.text}</h1>
 
         {input()}
+        <p className="mt-6 text-sm text-ink-soft">낸 답은 선생님이 삭제할 때까지 보관됩니다.</p>
       </div>
 
       <div className="sticky bottom-0 border-t border-line bg-surface px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">

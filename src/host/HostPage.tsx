@@ -6,7 +6,7 @@ import { HostHome } from './HostHome';
 import { HostRoom } from './HostRoom';
 import { SignIn } from './SignIn';
 
-export default function HostPage() {
+export default function HostPage({ edit = false }: { edit?: boolean }) {
   const { code } = useParams();
   const teacher = useTeacher();
 
@@ -14,7 +14,7 @@ export default function HostPage() {
   if (teacher.status === 'signedOut') return <SignIn />;
   return (
     <MotionConfig reducedMotion="user">
-      {code ? <HostRoom key={code} code={code} /> : <HostHome />}
+      {code ? <HostRoom key={code} code={code} edit={edit} /> : <HostHome />}
     </MotionConfig>
   );
 }
