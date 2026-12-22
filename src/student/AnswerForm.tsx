@@ -1,24 +1,33 @@
-import { useState } from 'react';
-import { AnswerClosedError, backend, type LiveQuestion, type Room } from '../data';
+import { useState, type FormEvent } from 'react';
+import { AnswerClosedError, backend, type AnswerValue, type LiveQuestion, type Room } from '../data';
 import { useMyAnswer } from '../data/hooks';
 
 export function AnswerForm({ room, live }: { room: Room; live: LiveQuestion }) {
   const saved = useMyAnswer(room.code, live.questionId);
-  const [draft, setDraft] = useState<number | null>(null);
+  const [draft, setDraft] = useState<AnswerValue | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const submitted = typeof saved === 'number';
+  const submitted = saved !== undefined && saved !== null;
   // 마감 뒤에는 고르기만 하고 내지 않은 답이 낸 답처럼 보이지 않게 한다.
   const selected = live.open ? (draft ?? saved ?? null) : (saved ?? null);
-  const changed = draft !== null && draft !== saved;
+  // 주관식은 앞뒤 공백을 뺀 글자를 보낸다.
+  const value = typeof draft === 'string' ? draft.trim() : draft;
+  const changed = value !== null && value !== '' && value !== saved;
+  const disabled = !live.open || sending || saved === undefined;
 
-  async function submit() {
-    if (draft === null || sending) return;
+  function pick(next: AnswerValue) {
+    setDraft(next);
+    setError(null);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!changed || value === null || sending) return;
     setSending(true);
     setError(null);
     try {
-      await backend.submitAnswer(room.code, live.questionId, draft);
+      await backend.submitAnswer(room.code, live.questionId, value);
       setDraft(null);
     } catch (reason) {
       if (!(reason instanceof AnswerClosedError)) {
@@ -34,49 +43,101 @@ export function AnswerForm({ room, live }: { room: Room; live: LiveQuestion }) {
     if (!live.open) return submitted ? '표시된 답으로 제출되었습니다.' : '제출한 답이 없습니다.';
     if (submitted && !changed) return '제출되었습니다. 마감 전까지 바꿀 수 있습니다.';
     if (submitted) return '아직 바뀌지 않았습니다. 아래 버튼을 눌러 주세요.';
-    return selected === null ? '답을 하나 고르세요.' : '아래 버튼을 눌러야 제출됩니다.';
+    if (value !== null && value !== '') return '아래 버튼을 눌러야 제출됩니다.';
+    return live.type === 'short' ? '답을 쓰세요.' : '답을 하나 고르세요.';
+  }
+
+  function input() {
+    if (live.type === 'short') {
+      return (
+        <div className="mt-7">
+          <input
+            aria-label="내 답"
+            value={typeof selected === 'string' ? selected : ''}
+            onChange={(event) => pick(event.target.value)}
+            maxLength={40}
+            disabled={disabled}
+            autoComplete="off"
+            enterKeyHint="send"
+            placeholder="짧게 쓰세요 (40자까지)"
+            className="h-16 w-full rounded-2xl border-2 border-line bg-surface px-4 text-xl font-semibold placeholder:font-normal placeholder:text-ink-soft focus:border-accent focus:outline-none disabled:text-ink-soft"
+          />
+          <p className="mt-3 text-base text-ink-soft">
+            답은 교실 화면에 보일 수 있습니다. 이름이나 연락처는 쓰지 마세요.
+          </p>
+        </div>
+      );
+    }
+    if (live.type === 'scale') {
+      return (
+        <div className="mt-7">
+          <div role="radiogroup" aria-label="점수" className="grid grid-cols-5 gap-2">
+            {[1, 2, 3, 4, 5].map((score) => (
+              <button
+                key={score}
+                type="button"
+                role="radio"
+                aria-checked={selected === score}
+                disabled={disabled}
+                onClick={() => pick(score)}
+                className={`h-16 rounded-2xl border-2 text-2xl font-bold tabular-nums ${
+                  selected === score ? 'border-accent bg-accent text-white' : 'border-line bg-surface'
+                }`}
+              >
+                {score}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 flex justify-between gap-4 text-base font-semibold text-ink-soft">
+            <span>1 {live.options[0]}</span>
+            <span className="text-right">5 {live.options[1]}</span>
+          </p>
+        </div>
+      );
+    }
+    return (
+      <div role="radiogroup" aria-label="보기" className="mt-7 grid gap-3">
+        {live.options.map((option, index) => {
+          const active = selected === index;
+          return (
+            <button
+              key={index}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              disabled={disabled}
+              onClick={() => pick(index)}
+              className={`flex min-h-16 items-center gap-4 rounded-2xl border-2 px-4 py-3 text-left text-xl font-semibold transition-colors ${
+                active
+                  ? 'border-accent bg-accent-wash'
+                  : `border-line bg-surface ${live.open ? '' : 'text-ink-soft'}`
+              }`}
+            >
+              <span
+                className={`grid size-9 shrink-0 place-items-center rounded-lg text-lg font-bold tabular-nums ${
+                  active ? 'bg-accent text-white' : 'bg-track text-ink'
+                }`}
+              >
+                {index + 1}
+              </span>
+              <span className="min-w-0">{option}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col">
+    <main className="mx-auto min-h-dvh max-w-md">
+      <form onSubmit={(event) => void submit(event)} className="flex min-h-dvh flex-col">
       <div className="flex-1 px-5 pt-6 pb-8">
         <p className="text-base font-semibold text-ink-soft">
           {room.title} · {room.code}번 방
         </p>
         <h1 className="mt-3 text-[1.75rem] leading-snug font-bold">{live.text}</h1>
 
-        <div role="radiogroup" aria-label="보기" className="mt-7 grid gap-3">
-          {live.options.map((option, index) => {
-            const active = selected === index;
-            return (
-              <button
-                key={index}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                disabled={!live.open || sending || saved === undefined}
-                onClick={() => {
-                  setDraft(index);
-                  setError(null);
-                }}
-                className={`flex min-h-16 items-center gap-4 rounded-2xl border-2 px-4 py-3 text-left text-xl font-semibold transition-colors ${
-                  active
-                    ? 'border-accent bg-accent-wash'
-                    : `border-line bg-surface ${live.open ? '' : 'text-ink-soft'}`
-                }`}
-              >
-                <span
-                  className={`grid size-9 shrink-0 place-items-center rounded-lg text-lg font-bold tabular-nums ${
-                    active ? 'bg-accent text-white' : 'bg-track text-ink'
-                  }`}
-                >
-                  {index + 1}
-                </span>
-                <span className="min-w-0">{option}</span>
-              </button>
-            );
-          })}
-        </div>
+        {input()}
       </div>
 
       <div className="sticky bottom-0 border-t border-line bg-surface px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -95,8 +156,7 @@ export function AnswerForm({ room, live }: { room: Room; live: LiveQuestion }) {
         </p>
         {live.open && (
           <button
-            type="button"
-            onClick={() => void submit()}
+            type="submit"
             disabled={!changed || sending}
             className="mt-3 h-16 w-full rounded-2xl bg-accent text-xl font-bold text-white transition-colors active:bg-accent-deep disabled:bg-track disabled:text-ink-soft"
           >
@@ -110,6 +170,7 @@ export function AnswerForm({ room, live }: { room: Room; live: LiveQuestion }) {
           </button>
         )}
       </div>
+      </form>
     </main>
   );
 }

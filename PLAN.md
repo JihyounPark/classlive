@@ -75,8 +75,9 @@
 | 척도 1~5 | `scale` | 숫자 | 막대와 평균 |
 | 주관식 단답 | `short` | 글자 (최대 40자) | 워드클라우드, 목록 전환 |
 
-- 워드클라우드는 앞뒤 공백을 없애고 영문을 소문자로 바꾼 뒤 같은 답끼리 센다.
-- 교사가 단어를 누르면 화면에서 숨긴다.
+- 워드클라우드는 띄어쓰기와 영문 대소문자를 무시하고 같은 답끼리 센다. 화면에는 가장 많이 쓴 모양을 보인다.
+- 교사가 단어를 누르면 화면에서 숨긴다. 숨긴 단어는 교사만 읽는 문제 문서의 `hidden`에 남긴다.
+- 척도의 `options`는 1점과 5점의 뜻이다.
 - 학생이 쓴 글자는 React의 기본 방식으로 표시한다. `dangerouslySetInnerHTML`을 쓰지 않는다.
 
 ## 6. 데이터 구조
@@ -86,7 +87,7 @@ rooms/{방번호}
   ownerUid, title
   live: { questionId, type, text, options, open, showResult }
 rooms/{방번호}/questions/{문제ID}
-  { order, type, text, options }
+  { order, type, text, options, hidden? }
 rooms/{방번호}/questions/{문제ID}/answers/{임의 번호}
   { value, at }
 ```

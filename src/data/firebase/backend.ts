@@ -7,6 +7,7 @@ import {
   signOut,
 } from 'firebase/auth';
 import {
+  arrayUnion,
   collection,
   doc,
   onSnapshot,
@@ -27,7 +28,7 @@ import {
   type Unsubscribe,
 } from '../types';
 import { studentDb, teacherClient, USE_EMULATOR } from './client';
-import { parseAnswer, parseRoom } from './parse';
+import { parseAnswer, parseHidden, parseRoom } from './parse';
 import { studentId } from './student-id';
 
 const CODE_ATTEMPTS = 20;
@@ -188,6 +189,23 @@ export function createFirebaseBackend(): QuizBackend {
           ),
         onError,
       );
+    },
+
+    watchHiddenWords(code, questionId, onChange, onError) {
+      return onSnapshot(
+        doc(questionsRef(teacherClient().db, code), questionId),
+        (snapshot) => onChange(parseHidden(snapshot.data())),
+        onError,
+      );
+    },
+
+    async hideWord(code, questionId, word) {
+      const question = doc(questionsRef(teacherClient().db, code), questionId);
+      await updateDoc(question, { hidden: arrayUnion(word) });
+    },
+
+    async showAllWords(code, questionId) {
+      await updateDoc(doc(questionsRef(teacherClient().db, code), questionId), { hidden: [] });
     },
 
     async startQuestion(code, { type, text, options }) {

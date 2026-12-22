@@ -45,3 +45,15 @@ export function useAnswers(code: string, questionId: string) {
   }, [code, questionId]);
   return { values, failed };
 }
+
+/** hidden이 null이면 아직 읽는 중 */
+export function useHiddenWords(code: string, questionId: string) {
+  const [hidden, setHidden] = useState<string[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setHidden(null);
+    setFailed(false);
+    return backend.watchHiddenWords(code, questionId, setHidden, () => setFailed(true));
+  }, [code, questionId]);
+  return { hidden, failed };
+}
