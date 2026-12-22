@@ -14,7 +14,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<JoinPage />} />
           <Route path="/r/:code" element={<StudentRoomPage />} />
-          <Route path="/host" element={<HostPage />} />
+          <Route path="/host/:code?" element={<HostPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

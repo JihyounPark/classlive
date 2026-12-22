@@ -1,0 +1,22 @@
+import { expect, test } from 'vitest';
+import { parseAnswer, parseRoom } from '../../src/data/firebase/parse';
+
+const live = { questionId: 'q1', type: 'choice', text: '문제', options: ['가', '나'], open: true, showResult: false };
+
+test('올바른 방은 그대로 읽는다', () => {
+  expect(parseRoom('1234', { ownerUid: 't', title: '수업', live })).toEqual({ code: '1234', title: '수업', live });
+});
+
+test('문제가 없거나 깨져 있으면 대기 상태로 본다', () => {
+  for (const broken of [null, 'x', {}, { ...live, type: 'other' }, { ...live, options: [1] }, { ...live, questionId: '' }]) {
+    expect(parseRoom('1234', { title: '수업', live: broken }).live).toBeNull();
+  }
+  expect(parseRoom('1234', undefined)).toEqual({ code: '1234', title: '', live: null });
+});
+
+test('답은 숫자와 글자만 읽는다', () => {
+  expect(parseAnswer({ value: 0 })).toBe(0);
+  expect(parseAnswer({ value: '봄' })).toBe('봄');
+  expect(parseAnswer({ value: { a: 1 } })).toBeNull();
+  expect(parseAnswer(undefined)).toBeNull();
+});

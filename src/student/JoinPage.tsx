@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { DEMO_CODE } from '../data/demo/sample';
 
 export function JoinPage() {
   const [code, setCode] = useState('');
@@ -40,9 +39,7 @@ export function JoinPage() {
       </form>
 
       <footer className="border-t border-line pt-5 text-base text-ink-soft">
-        <p>
-          지금은 연습용입니다. 방 번호는 {DEMO_CODE}이고, 한 브라우저의 탭끼리만 연결됩니다.
-        </p>
+        <p>수업을 진행하시나요?</p>
         <Link
           to="/host"
           className="mt-1 inline-flex min-h-12 items-center font-semibold text-accent-deep underline underline-offset-4"

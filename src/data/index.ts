@@ -1,5 +1,5 @@
-import { createDemoBackend } from './demo/backend';
+import { createFirebaseBackend } from './firebase/backend';
 import type { QuizBackend } from './types';
 
-export const backend: QuizBackend = createDemoBackend();
+export const backend: QuizBackend = createFirebaseBackend();
 export * from './types';

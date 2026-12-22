@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { backend, type AnswerValue, type Question, type RoomState } from './index';
+import { backend, type AnswerValue, type RoomState, type TeacherState } from './index';
 
 export function useRoom(code: string): RoomState {
   const [state, setState] = useState<RoomState>({ status: 'loading' });
@@ -7,6 +7,21 @@ export function useRoom(code: string): RoomState {
     setState({ status: 'loading' });
     return backend.watchRoom(code, setState);
   }, [code]);
+  return state;
+}
+
+export function useOwnRoom(code: string): RoomState {
+  const [state, setState] = useState<RoomState>({ status: 'loading' });
+  useEffect(() => {
+    setState({ status: 'loading' });
+    return backend.watchOwnRoom(code, setState);
+  }, [code]);
+  return state;
+}
+
+export function useTeacher(): TeacherState {
+  const [state, setState] = useState<TeacherState>({ status: 'loading' });
+  useEffect(() => backend.watchTeacher(setState), []);
   return state;
 }
 
@@ -20,25 +35,13 @@ export function useMyAnswer(code: string, questionId: string) {
   return value;
 }
 
-export function useAnswers(code: string, questionId: string): AnswerValue[] {
+export function useAnswers(code: string, questionId: string) {
   const [values, setValues] = useState<AnswerValue[]>([]);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     setValues([]);
-    return backend.watchAnswers(code, questionId, setValues);
+    setFailed(false);
+    return backend.watchAnswers(code, questionId, setValues, () => setFailed(true));
   }, [code, questionId]);
-  return values;
-}
-
-export function useQuestions(code: string): Question[] | null {
-  const [questions, setQuestions] = useState<Question[] | null>(null);
-  useEffect(() => {
-    let active = true;
-    void backend.listQuestions(code).then((list) => {
-      if (active) setQuestions(list);
-    });
-    return () => {
-      active = false;
-    };
-  }, [code]);
-  return questions;
+  return { values, failed };
 }

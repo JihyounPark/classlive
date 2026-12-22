@@ -1,6 +1,6 @@
 const SIZES = {
   small: 'gap-1 text-3xl [&>span]:w-[1.35em] [&>span]:rounded-md',
-  large: 'gap-3 text-[clamp(5rem,13vw,11rem)] [&>span]:w-[1.15em] [&>span]:rounded-2xl',
+  large: 'gap-3 text-[clamp(3rem,17vw,8rem)] lg:text-[8.5vw] [&>span]:w-[1.15em] [&>span]:rounded-2xl',
 };
 
 /** 방 번호를 점수판처럼 한 자리씩 보여 준다. */

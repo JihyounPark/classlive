@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router';
 import { useRoom } from '../data/hooks';
 import { Message } from '../ui/Message';
+import { RoomProblem } from '../ui/RoomProblem';
 import { AnswerForm } from './AnswerForm';
 
 export function StudentRoomPage() {
@@ -8,6 +9,9 @@ export function StudentRoomPage() {
   const state = useRoom(code);
 
   if (state.status === 'loading') return <Message title="들어가는 중" />;
+  if (state.status === 'offline' || state.status === 'error') {
+    return <RoomProblem status={state.status} />;
+  }
 
   if (state.status === 'missing') {
     return (
