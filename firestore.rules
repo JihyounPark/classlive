@@ -21,7 +21,7 @@ service cloud.firestore {
 
     match /rooms/{roomId} {
       // 방 번호를 아는 사람만 한 방씩 읽는다 (전체 목록은 볼 수 없음)
-      allow get: if signedIn();
+      allow get: if true;
       allow create: if signedIn()
         && request.auth.token.firebase.sign_in_provider == 'google.com'
         && request.resource.data.ownerUid == request.auth.uid;
@@ -33,11 +33,11 @@ service cloud.firestore {
       match /questions/{questionId} {
         allow read, write: if isOwner(roomId);
 
-        match /answers/{uid} {
-          allow get: if signedIn() && (request.auth.uid == uid || isOwner(roomId));
+        // 학생은 계정이 없다. 휴대폰마다 만든 긴 임의 번호를 아는 사람만 그 답을 읽고 고친다.
+        match /answers/{studentId} {
+          allow get: if true;
           allow list, delete: if isOwner(roomId);
-          allow create, update: if signedIn()
-            && request.auth.uid == uid
+          allow create, update: if studentId.matches('^[0-9a-f-]{36}$')
             && room(roomId).live.open == true
             && room(roomId).live.questionId == questionId
             && request.resource.data.keys().hasOnly(['value', 'at'])

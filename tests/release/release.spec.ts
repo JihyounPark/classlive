@@ -20,3 +20,11 @@ test('실제 Firebase 설정이 들어 있고 시험용 연결은 없다', () =>
   expect(code).toContain(firebaseConfig.projectId);
   expect(code).not.toContain('demo-classlive');
 });
+
+test('쓴 글꼴과 라이브러리의 저작권 표시가 함께 올라간다', async ({ page }) => {
+  await page.goto('');
+  await page.getByRole('link', { name: '오픈소스 라이선스' }).click();
+  for (const name of ['react', '@firebase/firestore', 'SIL OPEN FONT LICENSE', 'Apache License']) {
+    await expect(page.locator('body')).toContainText(name);
+  }
+});

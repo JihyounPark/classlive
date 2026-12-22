@@ -2,7 +2,6 @@ import { FirebaseError } from 'firebase/app';
 import {
   GoogleAuthProvider,
   onAuthStateChanged,
-  signInAnonymously,
   signInWithCredential,
   signInWithPopup,
   signOut,
@@ -27,10 +26,10 @@ import {
   type RoomState,
   type Unsubscribe,
 } from '../types';
-import { studentClient, teacherClient, USE_EMULATOR } from './client';
+import { studentDb, teacherClient, USE_EMULATOR } from './client';
 import { parseAnswer, parseRoom } from './parse';
+import { studentId } from './student-id';
 
-const RETRY_MS = 3_000;
 const CODE_ATTEMPTS = 20;
 
 const roomRef = (db: Firestore, code: string) => doc(db, 'rooms', code);
@@ -39,52 +38,6 @@ const answersRef = (db: Firestore, code: string, questionId: string) =>
   collection(db, 'rooms', code, 'questions', questionId, 'answers');
 
 const errorCode = (error: unknown) => (error instanceof FirebaseError ? error.code : '');
-
-let signingIn: Promise<string> | undefined;
-
-/** 학생은 처음 한 번만 익명으로 로그인하고, 새로고침해도 같은 사람으로 남는다. */
-function studentUid(): Promise<string> {
-  signingIn ??= (async () => {
-    const { auth } = studentClient();
-    await auth.authStateReady();
-    return (auth.currentUser ?? (await signInAnonymously(auth)).user).uid;
-  })().catch((error: unknown) => {
-    signingIn = undefined;
-    throw error;
-  });
-  return signingIn;
-}
-
-/** 로그인한 뒤 구독을 시작한다. 인터넷이 없으면 연결될 때까지 다시 시도한다. */
-function afterStudentSignIn(
-  start: (uid: string) => Unsubscribe,
-  onProblem: (status: 'offline' | 'error') => void,
-): Unsubscribe {
-  let stopped = false;
-  let stop: Unsubscribe = () => {};
-  const attempt = () => {
-    studentUid().then(
-      (uid) => {
-        if (!stopped) stop = start(uid);
-      },
-      (error: unknown) => {
-        if (stopped) return;
-        if (errorCode(error) !== 'auth/network-request-failed') {
-          onProblem('error');
-          return;
-        }
-        onProblem('offline');
-        const timer = setTimeout(attempt, RETRY_MS);
-        stop = () => clearTimeout(timer);
-      },
-    );
-  };
-  attempt();
-  return () => {
-    stopped = true;
-    stop();
-  };
-}
 
 function subscribeRoom(
   db: Firestore,
@@ -138,33 +91,25 @@ export function createFirebaseBackend(): QuizBackend {
         onChange({ status: 'missing' });
         return () => {};
       }
-      return afterStudentSignIn(
-        () => subscribeRoom(studentClient().db, code, onChange),
-        (status) => onChange({ status }),
-      );
+      return subscribeRoom(studentDb(), code, onChange);
     },
 
     watchMyAnswer(code, questionId, onChange) {
-      return afterStudentSignIn(
-        (uid) =>
-          onSnapshot(
-            doc(answersRef(studentClient().db, code, questionId), uid),
-            { includeMetadataChanges: true },
-            (snapshot) => {
-              // 서버가 확인하기 전의 값은 "제출됨"으로 보이면 안 된다.
-              if (snapshot.metadata.hasPendingWrites) return;
-              if (!snapshot.exists() && snapshot.metadata.fromCache) return;
-              onChange(parseAnswer(snapshot.data()));
-            },
-            () => onChange(null),
-          ),
-        () => {},
+      return onSnapshot(
+        doc(answersRef(studentDb(), code, questionId), studentId(code)),
+        { includeMetadataChanges: true },
+        (snapshot) => {
+          // 서버가 확인하기 전의 값은 "제출됨"으로 보이면 안 된다.
+          if (snapshot.metadata.hasPendingWrites) return;
+          if (!snapshot.exists() && snapshot.metadata.fromCache) return;
+          onChange(parseAnswer(snapshot.data()));
+        },
+        () => onChange(null),
       );
     },
 
     async submitAnswer(code, questionId, value) {
-      const uid = await studentUid();
-      const ref = doc(answersRef(studentClient().db, code, questionId), uid);
+      const ref = doc(answersRef(studentDb(), code, questionId), studentId(code));
       try {
         await setDoc(ref, { value, at: serverTimestamp() });
       } catch (error) {

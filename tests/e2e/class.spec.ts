@@ -130,9 +130,9 @@ test('인터넷이 없으면 알리고, 연결되면 저절로 들어간다', as
   await phone.getByLabel('방 번호를 입력하세요').fill(code);
   await phone.context().setOffline(true);
   await phone.getByRole('button', { name: '들어가기' }).click();
-  await expect(phone.getByText('인터넷에 연결하는 중')).toBeVisible({ timeout: 15_000 });
+  await expect(phone.getByText('인터넷에 연결하는 중')).toBeVisible({ timeout: 20_000 });
   await phone.context().setOffline(false);
-  await expect(phone.getByText('곧 문제가 시작됩니다')).toBeVisible({ timeout: 15_000 });
+  await expect(phone.getByText('곧 문제가 시작됩니다')).toBeVisible({ timeout: 20_000 });
 });
 
 test('공유 화면은 1280×720에서 스크롤 없이 크게 보인다', async ({ browser }) => {

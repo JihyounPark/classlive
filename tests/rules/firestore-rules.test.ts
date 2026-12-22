@@ -24,14 +24,20 @@ const room = { ownerUid: 't', title: '수업', live: { questionId: 'q1', open: t
 
 let env: RulesTestEnvironment;
 const dbs = new Map<string, ReturnType<typeof connect>>();
-function connect(uid: string, provider: 'google.com' | 'anonymous') {
-  return env.authenticatedContext(uid, { firebase: { sign_in_provider: provider } }).firestore();
+/** t로 시작하면 구글로 로그인한 선생님, g는 구글이 아닌 계정, 나머지는 로그인하지 않은 학생 */
+function connect(name: string) {
+  if (!/^[tg]/.test(name)) return env.unauthenticatedContext().firestore();
+  const provider = name.startsWith('t') ? 'google.com' : 'anonymous';
+  return env.authenticatedContext(name, { firebase: { sign_in_provider: provider } }).firestore();
 }
-function db(uid: string) {
-  const found = dbs.get(uid) ?? connect(uid, uid.startsWith('t') ? 'google.com' : 'anonymous');
-  dbs.set(uid, found);
+function db(name: string) {
+  const found = dbs.get(name) ?? connect(name);
+  dbs.set(name, found);
   return found;
 }
+/** 휴대폰마다 만드는 임의 번호와 같은 모양 */
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const A = id(1);
 const answer = (value: unknown, extra = {}) => ({ value, at: serverTimestamp(), ...extra });
 
 beforeAll(async () => {
@@ -48,15 +54,17 @@ afterAll(() => env.cleanup());
 
 test('방은 구글로 로그인한 선생님만 만들고, 남의 방은 바꿀 수 없다', async () => {
   await assertFails(setDoc(doc(db('a'), 'rooms/5678'), { ...room, ownerUid: 'a' }));
+  await assertFails(setDoc(doc(db('g'), 'rooms/5678'), { ...room, ownerUid: 'g' }));
   await assertFails(setDoc(doc(db('t2'), ROOM), { ...room, ownerUid: 't2' }));
   await assertFails(updateDoc(doc(db('a'), ROOM), { 'live.open': true }));
   await assertFails(deleteDoc(doc(db('t2'), ROOM)));
+  await assertFails(deleteDoc(doc(db('a'), ROOM)));
 });
 
-test('방은 번호를 아는 로그인 사용자만 하나씩 읽는다', async () => {
-  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), ROOM)));
+test('방은 번호로 하나씩만 읽고, 목록은 볼 수 없다', async () => {
   await assertSucceeds(getDoc(doc(db('a'), ROOM)));
   await assertFails(getDocs(collection(db('a'), 'rooms')));
+  await assertFails(getDocs(collection(db('t2'), 'rooms')));
 });
 
 test('학생은 다음 문제를 미리 볼 수 없다', async () => {
@@ -66,32 +74,33 @@ test('학생은 다음 문제를 미리 볼 수 없다', async () => {
   await assertSucceeds(deleteDoc(doc(db('t'), `${ROOM}/questions/q2`)));
 });
 
-test('학생은 자기 답만 쓰고 고치고 읽는다', async () => {
-  await assertSucceeds(setDoc(doc(db('a'), `${ANSWERS}/a`), answer('봄')));
-  await assertSucceeds(setDoc(doc(db('a'), `${ANSWERS}/a`), answer(3)));
-  await assertSucceeds(getDoc(doc(db('a'), `${ANSWERS}/a`)));
-  await assertFails(setDoc(doc(db('a'), `${ANSWERS}/b`), answer('봄')));
-  await assertFails(getDoc(doc(db('b'), `${ANSWERS}/a`)));
+test('학생은 답을 내고 고치지만, 다른 답을 찾아보거나 지울 수 없다', async () => {
+  const mine = doc(db('a'), `${ANSWERS}/${A}`);
+  await assertSucceeds(setDoc(mine, answer('봄')));
+  await assertSucceeds(setDoc(mine, answer(3)));
+  await assertSucceeds(getDoc(mine));
   await assertFails(getDocs(collection(db('a'), ANSWERS)));
-  await assertFails(deleteDoc(doc(db('a'), `${ANSWERS}/a`)));
+  await assertFails(getDocs(collection(db('t2'), ANSWERS)));
+  await assertFails(deleteDoc(mine));
   await assertSucceeds(getDocs(collection(db('t'), ANSWERS)));
-  await assertFails(setDoc(doc(db('t'), `${ANSWERS}/z`), answer('봄')));
-  await assertSucceeds(deleteDoc(doc(db('t'), `${ANSWERS}/a`)));
+  await assertSucceeds(deleteDoc(doc(db('t'), `${ANSWERS}/${A}`)));
 });
 
 test('형식에 맞지 않는 답은 거부한다', async () => {
-  const mine = doc(db('b'), `${ANSWERS}/b`);
+  const mine = doc(db('a'), `${ANSWERS}/${A}`);
+  await assertFails(setDoc(doc(db('a'), `${ANSWERS}/a`), answer(0)));
   await assertFails(setDoc(mine, answer('가'.repeat(41))));
   await assertFails(setDoc(mine, answer(11)));
   await assertFails(setDoc(mine, answer('봄', { name: '이름' })));
 });
 
 test('마감 뒤와 지금 문제가 아닌 곳에는 답할 수 없다', async () => {
-  await assertFails(setDoc(doc(db('a'), `${ROOM}/questions/q2/answers/a`), answer(0)));
+  const mine = doc(db('a'), `${ANSWERS}/${A}`);
+  await assertFails(setDoc(doc(db('a'), `${ROOM}/questions/q2/answers/${A}`), answer(0)));
   await assertSucceeds(updateDoc(doc(db('t'), ROOM), { 'live.open': false }));
-  await assertFails(setDoc(doc(db('a'), `${ANSWERS}/a`), answer(0)));
+  await assertFails(setDoc(mine, answer(0)));
   await assertSucceeds(updateDoc(doc(db('t'), ROOM), { live: null }));
-  await assertFails(setDoc(doc(db('a'), `${ANSWERS}/a`), answer(0)));
+  await assertFails(setDoc(mine, answer(0)));
 });
 
 test('학생 120명이 동시에 내도 선생님 화면에 모두 도착한다', async () => {
@@ -99,7 +108,7 @@ test('학생 120명이 동시에 내도 선생님 화면에 모두 도착한다'
   const stop = onSnapshot(collection(db('t'), ANSWERS), (snapshot) => (seen = snapshot.size));
   await Promise.all(
     Array.from({ length: 120 }, (_, i) =>
-      assertSucceeds(setDoc(doc(db(`s${i}`), `${ANSWERS}/s${i}`), answer(i % 4))),
+      assertSucceeds(setDoc(doc(db(`s${i}`), `${ANSWERS}/${id(100 + i)}`), answer(i % 4))),
     ),
   );
   await expect.poll(() => seen, { timeout: 20_000 }).toBe(120);
