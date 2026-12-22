@@ -27,7 +27,7 @@ async function openRoom(host: Page): Promise<string> {
 }
 
 async function ask(host: Page, text: string, options: string[]) {
-  await host.getByLabel('객관식 문제').fill(text);
+  await host.getByLabel('문제', { exact: true }).fill(text);
   for (const [index, option] of options.entries()) {
     await host.getByLabel(`보기 ${index + 1}`).fill(option);
   }
@@ -148,7 +148,7 @@ test('공유 화면은 1280×720에서 스크롤 없이 크게 보인다', async
   const room = await openRoom(page);
   // 방 번호가 잘리거나 문제 입력란에 가려지지 않아야 한다.
   const number = (await page.getByRole('img', { name: `방 번호 ${room}` }).boundingBox())!;
-  const form = (await page.getByLabel('객관식 문제').boundingBox())!;
+  const form = (await page.getByLabel('문제', { exact: true }).boundingBox())!;
   const last = (await page.getByRole('img', { name: `방 번호 ${room}` }).locator('span').last().boundingBox())!;
   expect(number.x).toBeGreaterThanOrEqual(0);
   expect(last.x + last.width).toBeLessThan(form.x);
@@ -182,4 +182,64 @@ test('선생님 화면도 휴대폰에서 옆으로 밀리지 않는다', async 
   // 보기 글자가 한 글자씩 세로로 꺾이지 않아야 한다.
   const box = await page.getByText('완전히 이해했어요').boundingBox();
   expect(box!.height).toBeLessThan(60);
+});
+
+test('척도 문제는 점수 분포와 평균을 보여 준다', async ({ browser }) => {
+  const host = await device(browser, SCREEN);
+  const code = await openRoom(host);
+  await host.getByRole('button', { name: '척도 1~5' }).click();
+  await host.getByLabel('문제', { exact: true }).fill('오늘 수업이 도움이 됐나요?');
+  await host.getByRole('button', { name: '문제 시작' }).click();
+  const phones = [await device(browser, PHONE), await device(browser, PHONE)];
+  for (const [index, phone] of phones.entries()) {
+    await phone.goto(`#/r/${code}`);
+    await expect(phone.getByText('5 매우 그렇다')).toBeVisible();
+    await answer(phone, index === 0 ? '4' : '5');
+    await expectNoSideScroll(phone);
+  }
+  await expect(host.getByTestId('answer-count')).toHaveText('2');
+  await expect(host.getByTestId('average')).toHaveCount(0);
+  await host.getByRole('button', { name: '결과 보이기' }).click();
+  await expect(host.getByTestId('average')).toHaveText('4.5');
+  expect(await host.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(SCREEN.height);
+});
+
+test('주관식 답은 워드클라우드로 모이고, 선생님이 숨길 수 있다', async ({ browser }) => {
+  const host = await device(browser, SCREEN);
+  const code = await openRoom(host);
+  await host.getByRole('button', { name: '주관식' }).click();
+  await host.getByLabel('문제', { exact: true }).fill('오늘 수업을 한 단어로?');
+  await host.getByRole('button', { name: '문제 시작' }).click();
+
+  const texts = ['웹 앱', '웹앱 ', '어려워요'];
+  const phones: Page[] = [];
+  for (const text of texts) {
+    const phone = await device(browser, PHONE);
+    phones.push(phone);
+    await phone.goto(`#/r/${code}`);
+    await phone.getByLabel('내 답').fill(text);
+    await phone.getByLabel('내 답').press('Enter');
+    await expect(phone.getByRole('button', { name: '제출됨' })).toBeVisible();
+    await expectNoSideScroll(phone);
+  }
+  await expect(host.getByTestId('answer-count')).toHaveText('3');
+  await expect(host.getByText('어려워요')).toHaveCount(0);
+  await host.getByRole('button', { name: '결과 보이기' }).click();
+  // 띄어쓰기만 다른 답은 하나로 센다.
+  await expect(host.getByRole('button', { name: /^웹 ?앱 2명/ })).toBeVisible();
+  await host.getByRole('button', { name: /^어려워요 1명/ }).click();
+  await expect(host.getByText('어려워요')).toHaveCount(0);
+
+  // 숨긴 답은 새로고침해도 숨겨 둔다.
+  await host.reload();
+  await expect(host.getByRole('button', { name: /^웹 ?앱 2명/ })).toBeVisible();
+  await expect(host.getByText('어려워요')).toHaveCount(0);
+  await host.getByRole('button', { name: '목록' }).click();
+  await expect(host.getByRole('listitem')).toHaveCount(1);
+  await host.getByRole('button', { name: '숨긴 답 1개 다시 보이기' }).click();
+  await expect(host.getByRole('listitem')).toHaveCount(2);
+
+  // 새로고침한 휴대폰에는 낸 답이 그대로 남는다.
+  await phones[2]!.reload();
+  await expect(phones[2]!.getByLabel('내 답')).toHaveValue('어려워요');
 });

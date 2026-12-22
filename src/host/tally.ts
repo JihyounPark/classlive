@@ -20,3 +20,16 @@ export function tallyChoices(options: string[], values: AnswerValue[]): TallyRow
     return { label, count, percent: total === 0 ? 0 : Math.round((count / total) * 100) };
   });
 }
+
+export const SCALE = [1, 2, 3, 4, 5] as const;
+
+/** 척도 답을 점수별로 센다. 답이 없으면 평균은 null. */
+export function tallyScale(values: AnswerValue[]) {
+  const rows = tallyChoices(
+    SCALE.map(String),
+    values.map((value) => (typeof value === 'number' ? value - 1 : value)),
+  );
+  const total = rows.reduce((sum, row) => sum + row.count, 0);
+  const points = rows.reduce((sum, row, index) => sum + row.count * (index + 1), 0);
+  return { rows, average: total === 0 ? null : points / total };
+}

@@ -4,6 +4,8 @@ import { RoomCode } from '../ui/RoomCode';
 import { PRIMARY, SECONDARY } from './buttons';
 import { ChoiceResult } from './ChoiceResult';
 import { PieResult } from './PieResult';
+import { ScaleResult } from './ScaleResult';
+import { ShortResult } from './ShortResult';
 import { tallyChoices } from './tally';
 import { useAction } from './useAction';
 import { useChoiceView } from './useChoiceView';
@@ -19,10 +21,30 @@ export function Stage({ room, live }: { room: Room; live: LiveQuestion }) {
   const { values, failed } = useAnswers(room.code, live.questionId);
   const { busy, error, run } = useAction();
   const [view, setView] = useChoiceView();
-  const rows = tallyChoices(live.options, values);
+  const rows = live.type === 'choice' ? tallyChoices(live.options, values) : [];
   const problem = failed ? '응답을 받지 못하고 있습니다. 화면을 새로고침해 주세요.' : error;
   const change = (next: Partial<Pick<LiveQuestion, 'open' | 'showResult'>>) =>
     void run(() => backend.updateLive(room.code, next));
+
+  function result() {
+    if (live.type === 'scale') {
+      return <ScaleResult ends={live.options} values={values} showResult={live.showResult} />;
+    }
+    if (live.type === 'short') {
+      return live.showResult ? (
+        <ShortResult code={room.code} questionId={live.questionId} values={values} />
+      ) : (
+        <p className="m-auto text-center text-3xl font-semibold text-ink-soft">
+          결과 보이기를 누르면 학생들의 답이 나타납니다.
+        </p>
+      );
+    }
+    return live.showResult && view === 'pie' ? (
+      <PieResult rows={rows} />
+    ) : (
+      <ChoiceResult rows={rows} showResult={live.showResult} />
+    );
+  }
 
   return (
     <main className="flex min-h-dvh flex-col">
@@ -54,15 +76,11 @@ export function Stage({ room, live }: { room: Room; live: LiveQuestion }) {
           <h1 className="min-w-0 flex-1 basis-80 text-3xl leading-tight sm:text-[clamp(2.5rem,4vw,4.5rem)] font-bold text-balance">
             {live.text}
           </h1>
-          {live.showResult && (
+          {live.showResult && live.type === 'choice' && (
             <ViewSwitch label="차트 모양" options={CHOICE_VIEWS} value={view} onChange={setView} />
           )}
         </div>
-        {live.showResult && view === 'pie' ? (
-          <PieResult rows={rows} />
-        ) : (
-          <ChoiceResult rows={rows} showResult={live.showResult} />
-        )}
+        {result()}
       </section>
 
       <footer className="border-t border-line bg-surface px-[clamp(1.25rem,4vw,4rem)] py-4">

@@ -2,8 +2,9 @@ export type AnswerValue = string | number;
 
 /** 선생님이 새로 쓴 문제 */
 export interface QuestionDraft {
-  type: 'choice';
+  type: 'choice' | 'scale' | 'short';
   text: string;
+  /** choice는 보기, scale은 [1점의 뜻, 5점의 뜻], short는 빈 목록 */
   options: string[];
 }
 
@@ -75,6 +76,15 @@ export interface QuizBackend {
     onChange: (values: AnswerValue[]) => void,
     onError: () => void,
   ): Unsubscribe;
+  /** 화면에서 숨긴 답. 새로고침해도 남는다. */
+  watchHiddenWords(
+    code: string,
+    questionId: string,
+    onChange: (words: string[]) => void,
+    onError: () => void,
+  ): Unsubscribe;
+  hideWord(code: string, questionId: string, word: string): Promise<void>;
+  showAllWords(code: string, questionId: string): Promise<void>;
   /** 문제를 저장하고 바로 답을 받기 시작한다. */
   startQuestion(code: string, draft: QuestionDraft): Promise<void>;
   updateLive(
