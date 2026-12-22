@@ -34,6 +34,9 @@ export function StudentRoomPage() {
         <p className="text-lg text-ink-soft">
           {room.title}에 들어왔습니다. 이 화면을 켜 두면 문제가 저절로 나타납니다.
         </p>
+        <p className="text-base text-ink-soft">
+          이름은 받지 않으며, 낸 답은 선생님이 삭제할 때까지 보관됩니다.
+        </p>
       </Message>
     );
   }

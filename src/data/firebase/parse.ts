@@ -1,17 +1,32 @@
-import type { AnswerValue, LiveQuestion, Room } from '../types';
+import type { AnswerValue, LiveQuestion, QuestionDraft, Room, SavedQuestion } from '../types';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function parseLive(data: unknown): LiveQuestion | null {
-  if (!isRecord(data)) return null;
-  const { questionId, type, text, options, open, showResult } = data;
-  if (typeof questionId !== 'string' || questionId === '') return null;
+function parseDraft(data: Record<string, unknown>): QuestionDraft | null {
+  const { type, text, options } = data;
   if (type !== 'choice' && type !== 'scale' && type !== 'short') return null;
   if (typeof text !== 'string') return null;
   if (!Array.isArray(options) || !options.every((option) => typeof option === 'string')) return null;
-  return { questionId, type, text, options, open: open === true, showResult: showResult === true };
+  return { type, text, options };
+}
+
+function parseLive(data: unknown): LiveQuestion | null {
+  if (!isRecord(data)) return null;
+  const { questionId, open, showResult } = data;
+  if (typeof questionId !== 'string' || questionId === '') return null;
+  const draft = parseDraft(data);
+  if (!draft) return null;
+  return { questionId, ...draft, open: open === true, showResult: showResult === true };
+}
+
+export function parseQuestion(id: string, data: unknown): SavedQuestion | null {
+  if (!isRecord(data)) return null;
+  const draft = parseDraft(data);
+  if (!draft) return null;
+  const order = typeof data.order === 'number' ? data.order : 0;
+  return { id, order, ...draft, asked: typeof data.askedAt === 'number' };
 }
 
 /** DB에서 읽은 값은 믿지 않고 형식을 확인한다. 문제가 깨져 있으면 대기 상태로 본다. */

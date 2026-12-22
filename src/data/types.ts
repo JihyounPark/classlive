@@ -8,6 +8,14 @@ export interface QuestionDraft {
   options: string[];
 }
 
+/** 미리 써 둔 문제. 교사만 읽는다. */
+export interface SavedQuestion extends QuestionDraft {
+  id: string;
+  order: number;
+  /** 답을 받은 적이 있다. 답을 지우면 다시 false가 된다. */
+  asked: boolean;
+}
+
 /** 지금 진행 중인 문제. 학생은 이것만 볼 수 있다. */
 export interface LiveQuestion extends QuestionDraft {
   questionId: string;
@@ -85,8 +93,28 @@ export interface QuizBackend {
   ): Unsubscribe;
   hideWord(code: string, questionId: string, word: string): Promise<void>;
   showAllWords(code: string, questionId: string): Promise<void>;
-  /** 문제를 저장하고 바로 답을 받기 시작한다. */
-  startQuestion(code: string, draft: QuestionDraft): Promise<void>;
+  /** 문제 목록. 순서대로 알려 준다. */
+  watchQuestions(
+    code: string,
+    onChange: (questions: SavedQuestion[]) => void,
+    onError: () => void,
+  ): Unsubscribe;
+  /** 새 문제를 목록 끝에 더하고 돌려준다. */
+  addQuestion(code: string, draft: QuestionDraft): Promise<SavedQuestion>;
+  /** 문제를 고친다. 유형이나 보기가 바뀌면 받은 답이 맞지 않으므로 함께 지운다. */
+  updateQuestion(code: string, question: SavedQuestion, draft: QuestionDraft): Promise<void>;
+  /** 문제와 받은 답을 지운다. */
+  deleteQuestion(code: string, questionId: string): Promise<void>;
+  /** 두 문제의 순서를 맞바꾼다. */
+  swapQuestions(code: string, a: SavedQuestion, b: SavedQuestion): Promise<void>;
+  /** 이 문제의 답을 받기 시작한다. */
+  startQuestion(code: string, question: SavedQuestion): Promise<void>;
+  /** 서버에 있는 답의 수. questionId가 없으면 방 전체를 센다. */
+  countAnswers(code: string, questionId?: string): Promise<number>;
+  /** 방의 답과 숨긴 단어를 모두 지운다. 문제는 남는다. */
+  clearAnswers(code: string): Promise<void>;
+  /** 답, 문제, 방 순서로 지운다. 되돌릴 수 없다. */
+  deleteRoom(code: string): Promise<void>;
   updateLive(
     code: string,
     change: Partial<Pick<LiveQuestion, 'open' | 'showResult'>>,

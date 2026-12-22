@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { backend, type AnswerValue, type RoomState, type TeacherState } from './index';
+import {
+  backend,
+  type AnswerValue,
+  type RoomState,
+  type SavedQuestion,
+  type TeacherState,
+} from './index';
 
 export function useRoom(code: string): RoomState {
   const [state, setState] = useState<RoomState>({ status: 'loading' });
@@ -56,4 +62,16 @@ export function useHiddenWords(code: string, questionId: string) {
     return backend.watchHiddenWords(code, questionId, setHidden, () => setFailed(true));
   }, [code, questionId]);
   return { hidden, failed };
+}
+
+/** questions가 null이면 아직 읽는 중 */
+export function useQuestions(code: string) {
+  const [questions, setQuestions] = useState<SavedQuestion[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setQuestions(null);
+    setFailed(false);
+    return backend.watchQuestions(code, setQuestions, () => setFailed(true));
+  }, [code]);
+  return { questions, failed };
 }

@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { useOwnRoom } from '../data/hooks';
 import { RoomProblem } from '../ui/RoomProblem';
 import { Message } from '../ui/Message';
 import { saveLastRoom } from './last-room';
+import { Editor } from './Editor';
 import { Lobby } from './Lobby';
 import { Stage } from './Stage';
 
-export function HostRoom({ code }: { code: string }) {
+export function HostRoom({ code, edit }: { code: string; edit: boolean }) {
   const state = useOwnRoom(code);
   const ready = state.status === 'ready';
   useEffect(() => {
@@ -35,6 +36,8 @@ export function HostRoom({ code }: { code: string }) {
   }
 
   const { room } = state;
-  if (!room.live) return <Lobby room={room} />;
+  if (!room.live) return edit ? <Editor room={room} /> : <Lobby room={room} />;
+  // 진행 중인 문제가 있으면 편집하지 않고 공유 화면으로 간다.
+  if (edit) return <Navigate to={`/host/${code}`} replace />;
   return <Stage key={room.live.questionId} room={room} live={room.live} />;
 }
