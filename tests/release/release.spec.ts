@@ -37,6 +37,7 @@ test('쓴 글꼴과 라이브러리의 저작권 표시가 함께 올라간다',
 
 test('탭과 홈 화면 아이콘이 모두 열린다', async ({ page }) => {
   await page.goto('');
+  await expect(page.getByLabel('방 번호를 입력하세요')).toBeVisible();
   const manifestUrl = await page
     .locator('link[rel="manifest"]')
     .evaluate((link: HTMLLinkElement) => link.href);
@@ -44,10 +45,14 @@ test('탭과 홈 화면 아이콘이 모두 열린다', async ({ page }) => {
   const linked = await page
     .locator('link[rel="icon"], link[rel="apple-touch-icon"]')
     .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
+  const inPage = await page
+    .locator('img')
+    .evaluateAll((images) => images.map((image) => (image as HTMLImageElement).src));
   const listed = manifest.icons.map((icon: { src: string }) => new URL(icon.src, manifestUrl).href);
+  expect(inPage).toHaveLength(1);
   expect(linked).toHaveLength(3);
   expect(listed).toHaveLength(3);
-  for (const url of [...linked, ...listed]) {
+  for (const url of [...inPage, ...linked, ...listed]) {
     // 없는 파일에도 첫 화면을 돌려주는 서버가 있어 그림이 맞는지까지 본다.
     const response = await page.request.get(url);
     expect(response.headers()['content-type'], url).toMatch(/^image\//);
