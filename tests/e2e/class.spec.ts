@@ -270,13 +270,24 @@ test('선생님 화면도 휴대폰에서 옆으로 밀리지 않는다', async 
   await expectNoSideScroll(page);
   await openEditor(page);
   await expectNoSideScroll(page);
+  // 좁은 화면에서 버튼 글자가 세로로 꺾이지 않는다.
+  expect((await page.getByRole('button', { name: '목록에 저장' }).boundingBox())!.height).toBeLessThan(70);
+  await save(page, '먼저 넣은 문제', ['O', 'X']);
   await page.getByRole('link', { name: '입장 화면' }).click();
+  // QR을 지나 내려가지 않아도 시작할 수 있다.
+  await expect(page.getByRole('button', { name: '1번 문제 시작' })).toBeInViewport({ ratio: 1 });
   await ask(page, '얼마나 이해했나요?', OPTIONS);
   await page.getByRole('button', { name: '결과 보이기' }).click();
   await expectNoSideScroll(page);
   await page.getByRole('button', { name: '원', exact: true }).click();
   await expectNoSideScroll(page);
   await page.getByRole('button', { name: '막대', exact: true }).click();
+  // 통계를 보는 동안에도 진행 버튼이 손에 닿는다.
+  await page.getByRole('button', { name: '답변 마감' }).click();
+  for (const name of ['다시 받기', '문제 끝내기']) {
+    await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  }
+  await expectNoSideScroll(page);
   // 보기 글자가 한 글자씩 세로로 꺾이지 않아야 한다.
   const box = await page.getByText('완전히 이해했어요').boundingBox();
   expect(box!.height).toBeLessThan(60);
@@ -711,6 +722,10 @@ test('휴대폰에서도 투표가 시작되면 통계가 바로 보인다', asy
   await expect(page.getByText('%')).toHaveCount(4);
   // 밀어 내리지 않아도 네 보기의 통계가 모두 보인다.
   for (let i = 0; i < 4; i++) await expect(page.getByText('%').nth(i)).toBeInViewport({ ratio: 1 });
+  // 아래에 붙은 버튼 자리에도 가려지지 않는다.
+  const last = (await page.getByText('%').nth(3).boundingBox())!;
+  const footer = (await page.locator('main > footer').boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual(footer.y);
   await expectNoSideScroll(page);
 
   // 강의실 화면은 새 탭이 아니라 이 자리에서 미리 보고 돌아온다.

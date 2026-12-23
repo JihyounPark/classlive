@@ -1,5 +1,5 @@
 const SIZES = {
-  small: 'gap-1 text-3xl [&>span]:w-[1.35em] [&>span]:rounded-md',
+  small: 'gap-1 text-2xl sm:text-3xl [&>span]:w-[1.35em] [&>span]:rounded-md',
   large: 'gap-3 text-[clamp(3rem,17vw,8rem)] lg:text-[8.5vw] [&>span]:w-[1.15em] [&>span]:rounded-2xl',
 };
 

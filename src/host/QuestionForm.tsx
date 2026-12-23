@@ -194,13 +194,13 @@ export function QuestionForm({
         </div>
       )}
       <div className="mt-4 flex flex-wrap gap-3">
-        <button type="submit" disabled={!ready || busy} className={`${PRIMARY} flex-1`}>
+        <button type="submit" disabled={!ready || busy} className={`${PRIMARY} flex-1 basis-44`}>
           {busy ? '저장하는 중' : question ? '고친 내용 저장' : '목록에 저장'}
         </button>
         {onStart && !question && (
           <button
             type="button"
-            className={SECONDARY}
+            className={`${SECONDARY} max-sm:flex-1 max-sm:basis-52`}
             disabled={!ready || busy}
             onClick={() => send(onStart)}
           >

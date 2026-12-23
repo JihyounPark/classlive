@@ -3,6 +3,8 @@
 
 /* 글꼴, 색은 여기 한 곳에서 바꾼다. */
 @theme {
+  --animate-waiting: waiting 1.8s ease-in-out infinite;
+
   --font-sans: 'Pretendard Variable', Pretendard, system-ui, -apple-system, sans-serif;
 
   --color-page: #f4f6f9;
@@ -16,8 +18,12 @@
   --color-accent-wash: #e9f2fd;
   --color-bar: #257de0;
   --color-open: #007a3d;
+  --color-open-wash: #e3f4ea;
   --color-danger: #b3261e;
 }
+
+/* 아래에 붙인 버튼이 내용을 다 가리지 않을 만큼 세로로 긴 화면 */
+@custom-variant tall (@media (min-height: 500px));
 
 @layer base {
   html {
@@ -42,6 +48,38 @@
   :focus-visible {
     outline: 3px solid var(--color-accent);
     outline-offset: 3px;
+  }
+}
+
+/* 휴대폰의 진행 버튼. 두 칸씩 놓고, 폭이 되면 버튼 다섯 개를 두 줄에 담아 통계를 덜 가린다. */
+@layer components {
+  .stage-actions {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .stage-actions > * {
+    grid-column: span 3;
+  }
+  .stage-actions > :last-child:nth-child(odd) {
+    grid-column: span 6;
+  }
+  @media (min-width: 440px) {
+    .stage-actions > :nth-child(3):nth-last-child(3),
+    .stage-actions > :nth-child(3):nth-last-child(3) ~ * {
+      grid-column: span 2;
+    }
+  }
+}
+
+@keyframes waiting {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
   }
 }
 

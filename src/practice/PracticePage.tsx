@@ -91,7 +91,7 @@ function Running({
         live={live}
         practice
         note={
-          <div className="text-base leading-7">
+          <div className="flex flex-wrap gap-x-4 text-base leading-7 sm:block">
             <p className="font-bold">연습 중 · 가상 학생 {joined}명</p>
             <p>
               {generic && <span className="mr-3 text-ink-soft">예상 답이 없어 일반적인 답이 나옵니다</span>}

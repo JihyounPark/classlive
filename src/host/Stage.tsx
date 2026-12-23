@@ -9,6 +9,9 @@ import { QuestionHeader } from './QuestionHeader';
 import { readScreenStats } from './useScreenStats';
 import { useAction } from './useAction';
 
+/** 휴대폰에서 두 칸으로 나란히 놓이는 크기 */
+const COMPACT = 'max-sm:min-h-12 max-sm:px-2 max-sm:text-base';
+
 /** 문제를 진행하는 교수 화면. 답을 받는 동안에도 통계를 늘 보여 준다. */
 export function Stage({
   room,
@@ -58,16 +61,17 @@ export function Stage({
       </QuestionHeader>
       <QuestionBoard code={room.code} live={live} values={values} showResult readOnly={false} />
 
-      <footer className="border-t border-line bg-surface px-[clamp(1.25rem,4vw,4rem)] py-3 sm:py-4">
+      {/* 휴대폰에서는 통계를 내려 보는 동안에도 버튼이 손에 닿게 아래에 붙여 둔다. */}
+      <footer className="tall:sticky tall:bottom-0 border-t border-line bg-surface px-[clamp(1.25rem,4vw,4rem)] py-3 sm:py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {note}
           <p role="alert" className="text-xl font-semibold text-danger empty:hidden">
             {problem}
           </p>
-          <div className="ml-auto flex flex-wrap gap-3">
+          <div className="stage-actions w-full sm:ml-auto sm:flex sm:w-auto sm:flex-wrap sm:gap-3">
             <button
               type="button"
-              className={SECONDARY}
+              className={`${SECONDARY} ${COMPACT}`}
               disabled={busy}
               onClick={() => change({ showResult: !live.showResult })}
             >
@@ -76,7 +80,7 @@ export function Stage({
             {live.open ? (
               <button
                 type="button"
-                className={PRIMARY}
+                className={`${PRIMARY} ${COMPACT}`}
                 disabled={busy}
                 onClick={() => change({ open: false })}
               >
@@ -88,7 +92,7 @@ export function Stage({
                 {correct !== null && (
                   <button
                     type="button"
-                    className={SECONDARY}
+                    className={`${SECONDARY} ${COMPACT}`}
                     disabled={busy}
                     onClick={() => change({ answer: live.answer === null ? correct : null })}
                   >
@@ -97,7 +101,7 @@ export function Stage({
                 )}
                 <button
                   type="button"
-                  className={SECONDARY}
+                  className={`${SECONDARY} ${COMPACT}`}
                   disabled={busy}
                   onClick={() => change({ open: true, answer: null })}
                 >
@@ -105,7 +109,7 @@ export function Stage({
                 </button>
                 <button
                   type="button"
-                  className={next ? SECONDARY : PRIMARY}
+                  className={`${next ? SECONDARY : PRIMARY} ${COMPACT}`}
                   disabled={busy}
                   onClick={() => void run(() => backend.endQuestion(room.code))}
                 >
@@ -114,7 +118,7 @@ export function Stage({
                 {next && (
                   <button
                     type="button"
-                    className={PRIMARY}
+                    className={`${PRIMARY} ${COMPACT}`}
                     disabled={busy}
                     onClick={() => void run(() => backend.startQuestion(room.code, next, readScreenStats()))}
                   >
