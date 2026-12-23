@@ -4,7 +4,11 @@ import { parseAnswer, parseRoom } from '../../src/data/firebase/parse';
 const live = { questionId: 'q1', type: 'choice', text: '문제', options: ['가', '나'], open: true, showResult: false };
 
 test('올바른 방은 그대로 읽는다', () => {
-  expect(parseRoom('1234', { ownerUid: 't', title: '수업', live })).toEqual({ code: '1234', title: '수업', live });
+  const read = (extra = {}) => parseRoom('1234', { ownerUid: 't', title: '수업', live: { ...live, ...extra } });
+  // 정답을 공개하기 전이거나 예전 방이면 answer가 없다.
+  expect(read()).toEqual({ code: '1234', title: '수업', live: { ...live, answer: null } });
+  expect(read({ answer: 1 }).live?.answer).toBe(1);
+  expect(read({ answer: 5 }).live?.answer).toBeNull();
 });
 
 test('문제가 없거나 깨져 있으면 대기 상태로 본다', () => {

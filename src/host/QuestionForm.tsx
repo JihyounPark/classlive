@@ -14,6 +14,16 @@ const TYPES = [
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 6;
 
+const MAX_SAMPLES = 30;
+
+/** 쉼표나 줄바꿈으로 나눈 예상 답. 학생이 쓸 수 있는 40자를 넘지 않게 한다. */
+const splitSamples = (text: string) =>
+  text
+    .split(/[,\n]/)
+    .map((sample) => sample.trim().slice(0, 40))
+    .filter(Boolean)
+    .slice(0, MAX_SAMPLES);
+
 const SCALE_ENDS = ['전혀 아니다', '매우 그렇다'];
 
 /** question이 있으면 고치고, 없으면 새로 만든다. 새로 만들 때는 저장한 뒤 입력란을 비운다. */
@@ -36,17 +46,33 @@ export function QuestionForm({
     const saved = question?.type === 'choice' ? question.options : [];
     return [...saved, ...Array<string>(Math.max(0, 4 - saved.length)).fill('')];
   });
+  /** 정답 보기의 입력란 번호 */
+  const [correct, setCorrect] = useState(question?.answer ?? null);
+  const [samples, setSamples] = useState(question?.samples.join(', ') ?? '');
   const { busy, error, run } = useAction();
 
   // 비워 둔 보기는 빼고 낸다.
   const filled = options.map((option) => option.trim()).filter(Boolean);
   const sent = { choice: filled, scale: ends.map((end) => end.trim()), short: [] }[type];
   const ready = text.trim() !== '' && (type !== 'choice' || filled.length >= MIN_OPTIONS);
-  const draft = { type, text: text.trim(), options: sent };
+  // 비워 둔 보기를 빼면 번호가 당겨진다. 정답 칸을 비웠으면 정답이 없는 문제로 본다.
+  const answer =
+    type === 'choice' && correct !== null && options[correct]?.trim()
+      ? options.slice(0, correct).filter((option) => option.trim()).length
+      : null;
+  const draft: QuestionDraft = {
+    type,
+    text: text.trim(),
+    options: sent,
+    answer,
+    samples: type === 'short' ? splitSamples(samples) : [],
+  };
 
   function clear() {
     setText('');
     setOptions(['', '', '', '']);
+    setCorrect(null);
+    setSamples('');
   }
 
   const send = (action: (draft: QuestionDraft) => Promise<void>) =>
@@ -83,18 +109,33 @@ export function QuestionForm({
         <>
           <div className="mt-4 grid gap-2">
             {options.map((option, index) => (
-              <input
-                key={index}
-                aria-label={`보기 ${index + 1}`}
-                value={option}
-                onChange={(event) =>
-                  setOptions(options.map((old, i) => (i === index ? event.target.value : old)))
-                }
-                maxLength={40}
-                autoComplete="off"
-                placeholder={`보기 ${index + 1}`}
-                className={`${FIELD} h-12`}
-              />
+              <div key={index} className="flex gap-2">
+                <input
+                  aria-label={`보기 ${index + 1}`}
+                  value={option}
+                  onChange={(event) =>
+                    setOptions(options.map((old, i) => (i === index ? event.target.value : old)))
+                  }
+                  maxLength={40}
+                  autoComplete="off"
+                  placeholder={`보기 ${index + 1}`}
+                  className={`${FIELD} h-12 min-w-0 flex-1`}
+                />
+                <button
+                  type="button"
+                  aria-label={`${index + 1}번을 정답으로`}
+                  aria-pressed={correct === index}
+                  disabled={!option.trim()}
+                  onClick={() => setCorrect(correct === index ? null : index)}
+                  className={`h-12 shrink-0 rounded-xl border-2 px-3 text-lg font-semibold ${
+                    correct === index && option.trim()
+                      ? 'border-open bg-open text-white'
+                      : 'border-line bg-surface text-ink-soft disabled:bg-track'
+                  }`}
+                >
+                  ✓ 정답
+                </button>
+              </div>
             ))}
           </div>
           {options.length < MAX_OPTIONS && (
@@ -107,7 +148,8 @@ export function QuestionForm({
             </button>
           )}
           <p className="mt-2 text-base text-ink-soft">
-            보기는 2개 이상 쓰세요. 비워 둔 보기는 학생에게 보이지 않습니다.
+            보기는 2개 이상 쓰세요. 비워 둔 보기는 학생에게 보이지 않습니다. 정답은 고르지 않아도
+            되며, 답변을 마감하고 정답 보이기를 눌러야 학생에게 보입니다.
           </p>
         </>
       )}
@@ -130,9 +172,26 @@ export function QuestionForm({
         </div>
       )}
       {type === 'short' && (
-        <p className="mt-4 text-base text-ink-soft">
-          학생이 40자까지 직접 씁니다. 결과는 워드클라우드로 나타납니다.
-        </p>
+        <div className="mt-4">
+          <p className="text-base text-ink-soft">
+            학생이 40자까지 직접 씁니다. 결과는 워드클라우드로 나타납니다.
+          </p>
+          <label htmlFor="samples" className="mt-4 block text-base font-semibold text-ink-soft">
+            연습용 예상 답 (선택)
+          </label>
+          <input
+            id="samples"
+            value={samples}
+            onChange={(event) => setSamples(event.target.value)}
+            maxLength={400}
+            autoComplete="off"
+            placeholder="예: 재미있어요, 어려워요, 신기해요"
+            className={`${FIELD} mt-1 h-12`}
+          />
+          <p className="mt-2 text-base text-ink-soft">
+            쉼표로 나눠 쓰면 연습할 때 가상 학생이 이 답을 씁니다. 학생에게는 보이지 않습니다.
+          </p>
+        </div>
       )}
       <div className="mt-4 flex flex-wrap gap-3">
         <button type="submit" disabled={!ready || busy} className={`${PRIMARY} flex-1`}>

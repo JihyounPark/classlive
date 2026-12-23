@@ -1,12 +1,17 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import {
   backend,
   type AnswerValue,
   type Library,
+  type RoomBackend,
   type RoomState,
   type SavedQuestion,
   type TeacherState,
 } from './index';
+
+/** 방을 진행하는 화면이 쓰는 저장소. 연습할 때는 가상 학생이 답하는 것으로 바꿔 끼운다. */
+export const RoomBackendContext = createContext<RoomBackend>(backend);
+export const useRoomBackend = () => useContext(RoomBackendContext);
 
 export function useRoom(code: string): RoomState {
   const [state, setState] = useState<RoomState>({ status: 'loading' });
@@ -43,25 +48,27 @@ export function useMyAnswer(code: string, questionId: string) {
 }
 
 export function useAnswers(code: string, questionId: string) {
+  const room = useRoomBackend();
   const [values, setValues] = useState<AnswerValue[]>([]);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setValues([]);
     setFailed(false);
-    return backend.watchAnswers(code, questionId, setValues, () => setFailed(true));
-  }, [code, questionId]);
+    return room.watchAnswers(code, questionId, setValues, () => setFailed(true));
+  }, [room, code, questionId]);
   return { values, failed };
 }
 
 /** hidden이 null이면 아직 읽는 중 */
 export function useHiddenWords(code: string, questionId: string) {
+  const room = useRoomBackend();
   const [hidden, setHidden] = useState<string[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setHidden(null);
     setFailed(false);
-    return backend.watchHiddenWords(code, questionId, setHidden, () => setFailed(true));
-  }, [code, questionId]);
+    return room.watchHiddenWords(code, questionId, setHidden, () => setFailed(true));
+  }, [room, code, questionId]);
   return { hidden, failed };
 }
 
@@ -75,12 +82,13 @@ export function useLibrary() {
 
 /** questions가 null이면 아직 읽는 중 */
 export function useQuestions(code: string) {
+  const room = useRoomBackend();
   const [questions, setQuestions] = useState<SavedQuestion[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setQuestions(null);
     setFailed(false);
-    return backend.watchQuestions(code, setQuestions, () => setFailed(true));
-  }, [code]);
+    return room.watchQuestions(code, setQuestions, () => setFailed(true));
+  }, [room, code]);
   return { questions, failed };
 }

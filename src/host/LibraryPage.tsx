@@ -6,7 +6,7 @@ import { Brand } from './Brand';
 import { PRIMARY, SECONDARY, SMALL } from './buttons';
 import { ConfirmDelete } from './ConfirmDelete';
 import { GroupForm } from './GroupForm';
-import { TYPE_NAMES } from './question-types';
+import { optionSummary, TYPE_NAMES } from './question-types';
 import { QuestionForm } from './QuestionForm';
 import { ViewSwitch } from './ViewSwitch';
 
@@ -89,7 +89,7 @@ export function LibraryPage() {
                   <p className="text-base font-semibold text-ink-soft">{TYPE_NAMES[question.type]}</p>
                   <p className="mt-1 text-xl font-bold">{question.text}</p>
                   {question.type === 'choice' && (
-                    <p className="mt-1 text-base text-ink-soft">{question.options.join(' / ')}</p>
+                    <p className="mt-1 text-base text-ink-soft">{optionSummary(question)}</p>
                   )}
                   {actions(question.id, question.text, { kind: 'question', question })}
                 </>

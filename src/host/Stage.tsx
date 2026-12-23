@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { backend, type LiveQuestion, type Room } from '../data';
-import { useAnswers, useQuestions } from '../data/hooks';
+import { useState, type ReactNode } from 'react';
+import type { LiveQuestion, Room } from '../data';
+import { useAnswers, useQuestions, useRoomBackend } from '../data/hooks';
 import { RoomCode } from '../ui/RoomCode';
 import { Brand } from './Brand';
 import { PRIMARY, SECONDARY } from './buttons';
@@ -21,7 +21,17 @@ const CHOICE_VIEWS = [
 ] as const;
 
 /** 문제를 진행하는 공유 화면 */
-export function Stage({ room, live }: { room: Room; live: LiveQuestion }) {
+export function Stage({
+  room,
+  live,
+  note,
+}: {
+  room: Room;
+  live: LiveQuestion;
+  /** 버튼 옆 빈자리에 보일 안내. 화면 높이를 바꾸지 않게 두 줄까지만 쓴다. */
+  note?: ReactNode;
+}) {
+  const backend = useRoomBackend();
   const { values, failed } = useAnswers(room.code, live.questionId);
   const { busy, error, run } = useAction();
   const [view, setView] = useChoiceView();
@@ -31,9 +41,10 @@ export function Stage({ room, live }: { room: Room; live: LiveQuestion }) {
   const at = questions?.findIndex((question) => question.id === live.questionId) ?? -1;
   const nextIndex = questions?.findIndex((question, i) => i > at && !question.asked) ?? -1;
   const next = questions?.[nextIndex];
+  const correct = questions?.[at]?.answer ?? null;
   const rows = live.type === 'choice' ? tallyChoices(live.options, values) : [];
   const problem = failed ? '응답을 받지 못하고 있습니다. 화면을 새로고침해 주세요.' : error;
-  const change = (next: Partial<Pick<LiveQuestion, 'open' | 'showResult'>>) =>
+  const change = (next: Partial<Pick<LiveQuestion, 'open' | 'showResult' | 'answer'>>) =>
     void run(() => backend.updateLive(room.code, next));
 
   function result() {
@@ -50,9 +61,9 @@ export function Stage({ room, live }: { room: Room; live: LiveQuestion }) {
       );
     }
     return live.showResult && view === 'pie' ? (
-      <PieResult rows={rows} />
+      <PieResult rows={rows} correct={live.answer} />
     ) : (
-      <ChoiceResult rows={rows} showResult={live.showResult} />
+      <ChoiceResult rows={rows} showResult={live.showResult} correct={live.answer} />
     );
   }
 
@@ -103,10 +114,11 @@ export function Stage({ room, live }: { room: Room; live: LiveQuestion }) {
 
       <footer className="border-t border-line bg-surface px-[clamp(1.25rem,4vw,4rem)] py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p role="alert" className="text-xl font-semibold text-danger">
+          {note}
+          <p role="alert" className="text-xl font-semibold text-danger empty:hidden">
             {problem}
           </p>
-          <div className="flex flex-wrap gap-3">
+          <div className="ml-auto flex flex-wrap gap-3">
             <button
               type="button"
               className={SECONDARY}
@@ -126,11 +138,22 @@ export function Stage({ room, live }: { room: Room; live: LiveQuestion }) {
               </button>
             ) : (
               <>
+                {/* 답을 받는 동안 공개하면 보고 고칠 수 있으므로 마감한 뒤에만 보인다. */}
+                {correct !== null && (
+                  <button
+                    type="button"
+                    className={SECONDARY}
+                    disabled={busy}
+                    onClick={() => change({ answer: live.answer === null ? correct : null })}
+                  >
+                    {live.answer === null ? '정답 보이기' : '정답 숨기기'}
+                  </button>
+                )}
                 <button
                   type="button"
                   className={SECONDARY}
                   disabled={busy}
-                  onClick={() => change({ open: true })}
+                  onClick={() => change({ open: true, answer: null })}
                 >
                   다시 받기
                 </button>

@@ -6,9 +6,16 @@ import { RoomProblem } from '../ui/RoomProblem';
 import { Message } from '../ui/Message';
 import { Editor } from './Editor';
 import { Lobby } from './Lobby';
+import { PracticePage } from '../practice/PracticePage';
 import { Stage } from './Stage';
 
-export function HostRoom({ code, edit }: { code: string; edit: boolean }) {
+export function HostRoom({
+  code,
+  view,
+}: {
+  code: string;
+  view: 'room' | 'edit' | 'practice';
+}) {
   const state = useOwnRoom(code);
   const ready = state.status === 'ready';
   useEffect(() => {
@@ -37,8 +44,12 @@ export function HostRoom({ code, edit }: { code: string; edit: boolean }) {
   }
 
   const { room } = state;
-  if (!room.live) return edit ? <Editor room={room} /> : <Lobby room={room} />;
-  // 진행 중인 문제가 있으면 편집하지 않고 공유 화면으로 간다.
-  if (edit) return <Navigate to={`/host/${code}`} replace />;
+  if (!room.live) {
+    if (view === 'edit') return <Editor room={room} />;
+    if (view === 'practice') return <PracticePage room={room} />;
+    return <Lobby room={room} />;
+  }
+  // 진행 중인 문제가 있으면 편집이나 연습 대신 공유 화면으로 간다.
+  if (view !== 'room') return <Navigate to={`/host/${code}`} replace />;
   return <Stage key={room.live.questionId} room={room} live={room.live} />;
 }

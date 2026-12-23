@@ -1,8 +1,18 @@
 import { motion } from 'motion/react';
+import { CorrectBadge } from '../ui/CorrectBadge';
 import type { TallyRow } from './tally';
 
 /** 보기 목록. 결과를 켜면 그 자리에서 막대가 자란다. */
-export function ChoiceResult({ rows, showResult }: { rows: TallyRow[]; showResult: boolean }) {
+export function ChoiceResult({
+  rows,
+  showResult,
+  correct,
+}: {
+  rows: TallyRow[];
+  showResult: boolean;
+  /** 공개한 정답의 보기 번호 */
+  correct: number | null;
+}) {
   return (
     <ol className="flex flex-1 flex-col justify-center gap-[clamp(1rem,3.2vh,2.25rem)]">
       {rows.map((row, index) => (
@@ -13,6 +23,7 @@ export function ChoiceResult({ rows, showResult }: { rows: TallyRow[]; showResul
           <div className="min-w-0 flex-1">
             <p className="text-2xl sm:text-[clamp(1.75rem,2.5vw,2.75rem)] leading-tight font-semibold">
               {row.label}
+              {index === correct && <CorrectBadge />}
             </p>
             {showResult && (
               <div className="mt-2 h-6 bg-track">

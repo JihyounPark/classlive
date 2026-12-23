@@ -1,0 +1,126 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import type { Room, SavedQuestion } from '../data';
+import { RoomBackendContext, useQuestions } from '../data/hooks';
+import { PRIMARY, SECONDARY } from '../host/buttons';
+import { Stage } from '../host/Stage';
+import { Message } from '../ui/Message';
+import { shortAnswers } from './answers';
+import { createSimulation, STUDENTS, type Simulation } from './simulation';
+
+/** 가상 학생 50명과 방의 문제를 미리 진행해 본다. 저장하는 것은 없다. */
+export function PracticePage({ room }: { room: Room }) {
+  const { questions, failed } = useQuestions(room.code);
+  if (failed) return <Message title="문제를 읽지 못했습니다. 화면을 새로고침해 주세요." />;
+  if (!questions) return <Message title="불러오는 중" />;
+  return <Practice room={room} questions={questions} />;
+}
+
+function Practice({ room, questions }: { room: Room; questions: SavedQuestion[] }) {
+  const [round, setRound] = useState(0);
+  const [simulation, setSimulation] = useState<Simulation | null>(null);
+  // 연습을 시작한 순간의 문제로 끝까지 진행한다.
+  const [saved] = useState(questions);
+  useEffect(() => {
+    const next = createSimulation(room, saved);
+    setSimulation(next);
+    return () => next.stop();
+    // 방 정보가 새로 와도 진행 중인 연습을 끊지 않는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved, round]);
+
+  if (!simulation) return null;
+  return (
+    <RoomBackendContext value={simulation}>
+      <Running
+        key={round}
+        code={room.code}
+        simulation={simulation}
+        onRestart={() => setRound(round + 1)}
+      />
+    </RoomBackendContext>
+  );
+}
+
+function Running({
+  code,
+  simulation,
+  onRestart,
+}: {
+  code: string;
+  simulation: Simulation;
+  onRestart: () => void;
+}) {
+  const [room, setRoom] = useState<Room | null>(null);
+  const [joined, setJoined] = useState(0);
+  const { questions } = useQuestions(code);
+  useEffect(
+    () => simulation.watchOwnRoom(code, (state) => state.status === 'ready' && setRoom(state.room)),
+    [simulation, code],
+  );
+  useEffect(() => simulation.watchJoined(setJoined), [simulation]);
+  if (!room || !questions) return null;
+
+  const { live } = room;
+  const index = questions.findIndex((question) => !question.asked);
+  const next = questions[index];
+  const current = questions.find((question) => question.id === live?.questionId);
+  const generic = current?.type === 'short' && !shortAnswers(current).fits;
+
+  const leave = (
+    <Link
+      to={`/host/${code}`}
+      className="font-bold text-accent-deep underline underline-offset-4"
+    >
+      연습 끝내기
+    </Link>
+  );
+
+  if (live) {
+    return (
+      <Stage
+        key={live.questionId}
+        room={room}
+        live={live}
+        note={
+          <div className="text-base leading-7">
+            <p className="font-bold">연습 중 · 가상 학생 {joined}명</p>
+            <p>
+              {generic && <span className="mr-3 text-ink-soft">예상 답이 없어 일반적인 답이 나옵니다</span>}
+              {leave}
+            </p>
+          </div>
+        }
+      />
+    );
+  }
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-5 px-6 text-center">
+      <h1 className="text-3xl font-bold">
+        {next ? '가상 학생과 연습하기' : '모든 문제를 연습했습니다'}
+      </h1>
+      <p className="text-6xl font-bold tabular-nums">
+        <span data-testid="joined">{joined}</span>
+        <span className="text-3xl text-ink-soft"> / {STUDENTS}명</span>
+      </p>
+      <p className="max-w-xl text-lg text-ink-soft">
+        문제를 시작하면 평균 5초 안팎으로 저마다 답합니다. 실제 방에는 아무것도 저장되지 않습니다.
+      </p>
+      <div className="flex flex-wrap justify-center gap-3">
+        {next && (
+          <button
+            type="button"
+            className={PRIMARY}
+            onClick={() => void simulation.startQuestion(code, next)}
+          >
+            {index + 1}번 문제 시작
+          </button>
+        )}
+        <button type="button" className={next ? SECONDARY : PRIMARY} onClick={onRestart}>
+          처음부터 다시
+        </button>
+      </div>
+      <p className="flex min-h-12 items-center text-lg">{leave}</p>
+    </main>
+  );
+}

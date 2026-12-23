@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { backend, type AnswerValue } from '../data';
-import { useHiddenWords } from '../data/hooks';
+import type { AnswerValue } from '../data';
+import { useHiddenWords, useRoomBackend } from '../data/hooks';
 import { useAction } from './useAction';
 import { useThrottled } from './useThrottled';
 import { ViewSwitch } from './ViewSwitch';
@@ -22,6 +22,7 @@ export function ShortResult({
   values: AnswerValue[];
 }) {
   const [view, setView] = useState<'cloud' | 'list'>('cloud');
+  const backend = useRoomBackend();
   const { hidden, failed } = useHiddenWords(code, questionId);
   const { error, run } = useAction();
   const latest = useThrottled(values, 500);

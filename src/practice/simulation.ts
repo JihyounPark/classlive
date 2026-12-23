@@ -1,0 +1,116 @@
+import type { AnswerValue, LiveQuestion, Room, RoomBackend, RoomState, SavedQuestion } from '../data';
+import { answerer, normal } from './answers';
+
+export const STUDENTS = 50;
+const JOIN_SPREAD_MS = 3000;
+/** 답하는 데 걸리는 시간: 평균 5초, 표준편차 1.5초, 아무리 빨라도 0.5초 */
+const ANSWER_MEAN_MS = 5000;
+const ANSWER_DEVIATION_MS = 1500;
+const ANSWER_MIN_MS = 500;
+
+/** 값이 바뀌면 구독한 화면에 알린다. */
+function cell<T>(value: T) {
+  const listeners = new Set<(value: T) => void>();
+  return {
+    get: () => value,
+    set(next: T) {
+      value = next;
+      for (const listener of [...listeners]) listener(value);
+    },
+    watch(listener: (value: T) => void) {
+      listeners.add(listener);
+      listener(value);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+
+export interface Simulation extends RoomBackend {
+  watchJoined(onChange: (count: number) => void): () => void;
+  stop(): void;
+}
+
+/** 이 브라우저 안에서만 움직이는 방. DB를 읽거나 쓰지 않으므로 실제 결과와 섞이지 않는다. */
+export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation {
+  const live = cell<LiveQuestion | null>(null);
+  const questions = cell(saved.map((question) => ({ ...question, asked: false })));
+  const joined = cell(0);
+  const answers = cell<{ questionId: string; values: Map<number, AnswerValue> }>({
+    questionId: '',
+    values: new Map(),
+  });
+  const hidden = cell<Record<string, string[]>>({});
+  let pending: ReturnType<typeof setTimeout>[] = [];
+  let answer: () => AnswerValue = () => 0;
+
+  const begin = Date.now();
+  const joinAt = Array.from({ length: STUDENTS }, () => begin + Math.random() * JOIN_SPREAD_MS);
+  const joining = joinAt.map((at) => setTimeout(() => joined.set(joined.get() + 1), at - begin));
+
+  function cancelAnswers() {
+    pending.forEach(clearTimeout);
+    pending = [];
+  }
+
+  /** 아직 답하지 않은 학생이 저마다의 속도로 답한다. */
+  function collect() {
+    cancelAnswers();
+    const { questionId, values } = answers.get();
+    pending = joinAt.flatMap((at, student) => {
+      if (values.has(student)) return [];
+      const thinking = Math.max(ANSWER_MIN_MS, normal(ANSWER_MEAN_MS, ANSWER_DEVIATION_MS));
+      const wait = Math.max(0, at - Date.now()) + thinking;
+      return setTimeout(() => {
+        const next = new Map(answers.get().values).set(student, answer());
+        answers.set({ questionId, values: next });
+      }, wait);
+    });
+  }
+
+  return {
+    watchJoined: joined.watch,
+    stop() {
+      joining.forEach(clearTimeout);
+      cancelAnswers();
+    },
+
+    watchOwnRoom: (_code, onChange: (state: RoomState) => void) =>
+      live.watch((value) => onChange({ status: 'ready', room: { ...room, live: value } })),
+    watchAnswers: (_code, questionId, onChange) =>
+      answers.watch((state) =>
+        onChange(state.questionId === questionId ? [...state.values.values()] : []),
+      ),
+    watchHiddenWords: (_code, questionId, onChange) =>
+      hidden.watch((words) => onChange(words[questionId] ?? [])),
+    watchQuestions: (_code, onChange) => questions.watch(onChange),
+
+    async hideWord(_code, questionId, word) {
+      const words = hidden.get();
+      hidden.set({ ...words, [questionId]: [...(words[questionId] ?? []), word] });
+    },
+    async showAllWords(_code, questionId) {
+      hidden.set({ ...hidden.get(), [questionId]: [] });
+    },
+    async startQuestion(_code, question) {
+      const { id: questionId, type, text, options } = question;
+      answer = answerer(question);
+      answers.set({ questionId, values: new Map() });
+      questions.set(
+        questions.get().map((old) => (old.id === questionId ? { ...old, asked: true } : old)),
+      );
+      live.set({ questionId, type, text, options, open: true, showResult: false, answer: null });
+      collect();
+    },
+    async updateLive(_code, change) {
+      const current = live.get();
+      if (!current) return;
+      live.set({ ...current, ...change });
+      if (change.open === true) collect();
+      if (change.open === false) cancelAnswers();
+    },
+    async endQuestion() {
+      cancelAnswers();
+      live.set(null);
+    },
+  };
+}

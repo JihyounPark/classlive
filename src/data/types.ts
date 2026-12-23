@@ -1,11 +1,19 @@
 export type AnswerValue = string | number;
 
-/** 선생님이 새로 쓴 문제 */
-export interface QuestionDraft {
+/** 학생에게 보이는 문제 */
+export interface QuestionBody {
   type: 'choice' | 'scale' | 'short';
   text: string;
   /** choice는 보기, scale은 [1점의 뜻, 5점의 뜻], short는 빈 목록 */
   options: string[];
+}
+
+/** 선생님이 새로 쓴 문제 */
+export interface QuestionDraft extends QuestionBody {
+  /** 객관식의 정답 보기 번호(0부터). 정답이 없는 문제는 null */
+  answer: number | null;
+  /** 주관식 연습에서 가상 학생이 쓸 예상 답 */
+  samples: string[];
 }
 
 /** 미리 써 둔 문제. 교사만 읽는다. */
@@ -43,10 +51,12 @@ export interface Library {
 }
 
 /** 지금 진행 중인 문제. 학생은 이것만 볼 수 있다. */
-export interface LiveQuestion extends QuestionDraft {
+export interface LiveQuestion extends QuestionBody {
   questionId: string;
   open: boolean;
   showResult: boolean;
+  /** 선생님이 정답을 공개한 뒤에만 들어 있다. 그 전에는 null이라 학생이 알 수 없다. */
+  answer: number | null;
 }
 
 export interface Room {
@@ -158,8 +168,22 @@ export interface QuizBackend {
   deleteRoom(code: string): Promise<void>;
   updateLive(
     code: string,
-    change: Partial<Pick<LiveQuestion, 'open' | 'showResult'>>,
+    change: Partial<Pick<LiveQuestion, 'open' | 'showResult' | 'answer'>>,
   ): Promise<void>;
   /** 진행 중인 문제를 내린다. 받은 답은 남는다. */
   endQuestion(code: string): Promise<void>;
 }
+
+/** 방 하나를 진행하는 데 필요한 부분. 연습 화면은 이것만 가상으로 바꿔 끼운다. */
+export type RoomBackend = Pick<
+  QuizBackend,
+  | 'watchOwnRoom'
+  | 'watchAnswers'
+  | 'watchHiddenWords'
+  | 'hideWord'
+  | 'showAllWords'
+  | 'watchQuestions'
+  | 'startQuestion'
+  | 'updateLive'
+  | 'endQuestion'
+>;
