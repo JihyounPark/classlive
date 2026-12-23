@@ -1,7 +1,8 @@
 import { Link } from 'react-router';
 import type { Library } from '../data';
 import { SECONDARY } from './buttons';
-import { togglePick, type Picks } from './pick';
+import { OrderedQuestions } from './OrderedQuestions';
+import { droppedQuestions, pickedQuestions, setOrder, toggleGroup, toggleQuestion, type Picks } from './pick';
 import { TYPE_NAMES } from './question-types';
 
 const ROW =
@@ -10,7 +11,7 @@ const BOX = 'size-6 shrink-0 accent-accent';
 
 /** 만들어 둔 그룹과 문제에서 고른다. 공유 화면일 수 있어 문제 내용은 펼쳐야 보인다. */
 export function QuestionPicker({
-  library: { questions, groups },
+  library,
   picks,
   onChange,
 }: {
@@ -18,6 +19,8 @@ export function QuestionPicker({
   picks: Picks;
   onChange: (picks: Picks) => void;
 }) {
+  const { questions, groups } = library;
+  const picked = pickedQuestions(library, picks);
   if (questions.length === 0) {
     return (
       <div>
@@ -36,8 +39,8 @@ export function QuestionPicker({
             type="checkbox"
             className={BOX}
             disabled={group.questionIds.length === 0}
-            checked={picks.includes(group.id)}
-            onChange={() => onChange(togglePick(picks, group.id))}
+            checked={picks.groups.includes(group.id)}
+            onChange={() => onChange(toggleGroup(library, picks, group))}
           />
           <span className="min-w-0 flex-1 text-xl font-bold">{group.title}</span>
           <span className="shrink-0 text-base text-ink-soft">문제 {group.questionIds.length}개</span>
@@ -56,8 +59,8 @@ export function QuestionPicker({
               <input
                 type="checkbox"
                 className={BOX}
-                checked={picks.includes(question.id)}
-                onChange={() => onChange(togglePick(picks, question.id))}
+                checked={picks.ids.includes(question.id)}
+                onChange={() => onChange(toggleQuestion(picks, question.id))}
               />
               <span className="min-w-0 flex-1 text-lg font-semibold">{question.text}</span>
               <span className="shrink-0 text-base text-ink-soft">{TYPE_NAMES[question.type]}</span>
@@ -65,6 +68,23 @@ export function QuestionPicker({
           ))}
         </div>
       </details>
+      {(picked.length > 0 || picks.groups.length > 0) && (
+        <details>
+          <summary className="min-h-12 cursor-pointer py-2 text-lg font-semibold text-accent-deep">
+            고른 문제 빼기, 순서 바꾸기 ({picked.length}개)
+          </summary>
+          <p className="mb-3 text-base text-ink-soft">
+            이 방에만 적용됩니다. 저장해 둔 그룹은 바뀌지 않습니다.
+          </p>
+          <OrderedQuestions
+            label="고른 문제"
+            restLabel="그룹에서 뺀 문제"
+            chosen={picked}
+            rest={droppedQuestions(library, picks)}
+            onChange={(ids) => onChange(setOrder(picks, ids))}
+          />
+        </details>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import type {
   AnswerValue,
   Library,
   LiveQuestion,
+  QuestionBody,
   QuestionDraft,
   Room,
   SavedQuestion,
@@ -11,7 +12,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function parseDraft(data: Record<string, unknown>): QuestionDraft | null {
+function parseBody(data: Record<string, unknown>): QuestionBody | null {
   const { type, text, options } = data;
   if (type !== 'choice' && type !== 'scale' && type !== 'short') return null;
   if (typeof text !== 'string') return null;
@@ -19,13 +20,35 @@ function parseDraft(data: Record<string, unknown>): QuestionDraft | null {
   return { type, text, options };
 }
 
+/** 6단계 전에 만든 문제에는 정답과 예상 답이 없다. */
+function parseCorrect(value: unknown, { type, options }: QuestionBody): number | null {
+  return type === 'choice' && typeof value === 'number' && options[value] !== undefined ? value : null;
+}
+
+function parseDraft(data: Record<string, unknown>): QuestionDraft | null {
+  const body = parseBody(data);
+  if (!body) return null;
+  const samples = Array.isArray(data.samples) ? data.samples : [];
+  return {
+    ...body,
+    answer: parseCorrect(data.answer, body),
+    samples: samples.filter((sample) => typeof sample === 'string'),
+  };
+}
+
 function parseLive(data: unknown): LiveQuestion | null {
   if (!isRecord(data)) return null;
   const { questionId, open, showResult } = data;
   if (typeof questionId !== 'string' || questionId === '') return null;
-  const draft = parseDraft(data);
-  if (!draft) return null;
-  return { questionId, ...draft, open: open === true, showResult: showResult === true };
+  const body = parseBody(data);
+  if (!body) return null;
+  return {
+    questionId,
+    ...body,
+    open: open === true,
+    showResult: showResult === true,
+    answer: parseCorrect(data.answer, body),
+  };
 }
 
 export function parseQuestion(id: string, data: unknown): SavedQuestion | null {

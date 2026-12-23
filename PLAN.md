@@ -87,18 +87,20 @@
 ```
 rooms/{방번호}
   ownerUid, title
-  live: { questionId, type, text, options, open, showResult }
+  live: { questionId, type, text, options, open, showResult, answer }
 rooms/{방번호}/questions/{문제ID}
-  { order, type, text, options, hidden? }
+  { order, type, text, options, answer, samples, hidden? }
 rooms/{방번호}/questions/{문제ID}/answers/{임의 번호}
   { value, at }
 rooms/library-{교사 uid}                 ownerUid만 있는 빈 방
 rooms/library-{교사 uid}/questions/{ID}  교사의 보관함
-  { kind: 'question', order, type, text, options }
+  { kind: 'question', order, type, text, options, answer, samples }
   { kind: 'group', order, title, questionIds }
   { kind: 'room', order, code, title }   쓰던 방 목록
 ```
 
+- `answer`는 객관식의 정답 보기 번호이고 없으면 `null`이다. 학생이 읽는 `live.answer`에는 마감 뒤 교사가 정답을 공개할 때만 넣고, 다시 받으면 비운다.
+- `samples`는 주관식 연습에서 가상 학생이 쓸 예상 답이다. `live`에 넣지 않는다.
 - 보관함은 방의 `questions`를 방 주인만 읽고 쓰는 규칙을 그대로 이용한다. 그래서 규칙을 바꾸지 않았다. 방 문서는 누구나 읽을 수 있으므로 보관함의 방 문서에는 내용을 쓰지 않는다.
 - 방을 만들 때 문제를 복사해 넣는다. 보관함의 문제를 고치거나 지워도 이미 만든 방과 결과는 바뀌지 않는다.
 - 규칙이 방 목록 읽기를 막으므로 쓰던 방은 보관함에 따로 적는다. 6단계 이전에 만든 방은 한 번 열면 목록에 오른다.
@@ -157,7 +159,10 @@ rooms/library-{교사 uid}/questions/{ID}  교사의 보관함
 
 ### 연습 화면
 
-연습 화면(`#/practice`)은 DB 없이 가상 학생 80명의 답을 만들어 교사 화면과 같은 차트를 보여 준다. 수업 전에 화면 공유와 글자 크기를 확인하는 용도다.
+연습 화면(`#/host/:code/practice`)은 가상 학생 50명이 그 방의 문제에 답하는 모습을 실제 교사 화면으로 보여 준다. 브라우저 안에서만 움직이고 DB에 아무것도 쓰지 않는다.
+
+- 답하는 시간은 평균 5초, 표준편차 1.5초의 정규분포이고 0.5초보다 빠르지 않다.
+- 주관식은 AI 없이 `src/practice/answers.ts`의 흔한 질문 목록으로 답을 고른다. 목록에 없는 질문은 교사가 적은 예상 답을 쓰고, 그것도 없으면 일반적인 답이 나온다고 알린다.
 
 ## 10. 완성 기준
 

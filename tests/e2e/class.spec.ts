@@ -507,3 +507,108 @@ test('홈과 문제 만들기, 문제 내기도 휴대폰에서 옆으로 밀리
   await page.getByText(/^문제 하나씩 고르기/).click();
   await expectNoSideScroll(page);
 });
+
+test('정답은 마감하고 공개한 뒤에만 학생에게 보인다', async ({ browser }) => {
+  const host = await device(browser, SCREEN);
+  const code = await openRoom(host);
+  await openEditor(host);
+  // 비워 둔 보기가 앞에 있어도 고른 보기가 정답으로 남는다.
+  await write(host, '가장 큰 제목 태그는?', ['h6', '', 'h1']);
+  await host.getByRole('button', { name: '3번을 정답으로' }).click();
+  await host.getByRole('button', { name: '목록에 저장' }).click();
+  await expect(host.getByRole('listitem').first()).toContainText('h6 / h1 · 정답: h1');
+  await host.getByRole('button', { name: '시작', exact: true }).click();
+  const phone = await device(browser, PHONE);
+  await phone.goto(`#/r/${code}`);
+  await answer(phone, 'h1');
+  await expect(host.getByRole('button', { name: '정답 보이기' })).toHaveCount(0);
+  // 학생이 읽는 방 문서에 정답이 없어야 한다.
+  const read = async () => {
+    const url = `http://127.0.0.1:8080/v1/projects/demo-classlive/databases/(default)/documents/rooms/${code}`;
+    return (await (await phone.request.get(url)).json()).fields.live.mapValue.fields.answer;
+  };
+  expect(await read()).toEqual({ nullValue: null });
+  await host.getByRole('button', { name: '답변 마감' }).click();
+  await expect(phone.getByText('답변이 마감되었습니다')).toBeVisible();
+  await expect(phone.getByText(/정답/)).toHaveCount(0);
+  await host.getByRole('button', { name: '결과 보이기' }).click();
+  await host.getByRole('button', { name: '정답 보이기' }).click();
+  await expect(host.getByRole('listitem').nth(1)).toContainText('✓ 정답');
+  await expect(phone.getByText('정답입니다.')).toBeVisible();
+  await expectNoSideScroll(phone);
+  expect(await host.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(SCREEN.height);
+  // 다시 받으면 정답도 다시 숨는다.
+  await host.getByRole('button', { name: '다시 받기' }).click();
+  await expect(phone.getByText(/정답/)).toHaveCount(0);
+  expect(await read()).toEqual({ nullValue: null });
+});
+
+test('그룹에서 일부를 빼고 순서를 바꿔 방을 만든다', async ({ browser }) => {
+  const host = await device(browser, SCREEN);
+  const tag = `조정${Date.now()}`;
+  const [one, two, three] = [`${tag} 하나`, `${tag} 둘`, `${tag} 셋`] as [string, string, string];
+  await signIn(host);
+  await host.goto('#/host/questions');
+  await host.getByRole('button', { name: '문제 출제' }).click();
+  for (const text of [one, two, three]) await save(host, text, ['O', 'X']);
+  await host.getByRole('button', { name: '문제 그룹' }).click();
+  await host.getByRole('button', { name: '그룹 만들기' }).click();
+  await host.getByLabel('그룹 이름').fill(tag);
+  for (const text of [one, two, three]) await host.getByRole('button', { name: `${text} 넣기` }).click();
+  await host.getByRole('button', { name: '그룹 저장' }).click();
+  await expect(host.getByRole('button', { name: `${tag} 고치기` })).toBeVisible();
+
+  await host.goto('#/host/rooms');
+  await host.getByRole('checkbox', { name: tag }).first().check();
+  await expect(host.getByText(two).filter({ visible: true })).toHaveCount(0);
+  await host.getByText(/^고른 문제 빼기/).click();
+  await host.getByRole('button', { name: '1번 문제 빼기' }).click();
+  await host.getByRole('button', { name: '2번 문제 위로' }).click();
+  await host.getByRole('button', { name: `${one} 넣기` }).click();
+  await host.getByRole('button', { name: '2번 문제 빼기' }).click();
+  await host.getByRole('button', { name: '문제 2개로 방 만들기' }).click();
+  await openEditor(host);
+  await expect(host.getByRole('listitem')).toHaveCount(2);
+  await expect(host.getByRole('listitem').nth(0)).toContainText(three);
+  await expect(host.getByRole('listitem').nth(1)).toContainText(one);
+  await host.goto('#/host/questions');
+  await host.getByRole('button', { name: '문제 그룹' }).click();
+  await expect(host.getByRole('listitem').filter({ hasText: `${tag}1. ${one}` })).toContainText(`3. ${three}`);
+});
+
+test('가상 학생 50명으로 연습해도 실제 방에는 남지 않는다', async ({ browser }) => {
+  const host = await device(browser, SCREEN);
+  const code = await openRoom(host);
+  await openEditor(host);
+  await save(host, '연습 문제', OPTIONS);
+  await host.getByRole('button', { name: '주관식' }).click();
+  await host.getByLabel('문제', { exact: true }).fill('대한민국의 수도는?');
+  await host.getByLabel('연습용 예상 답 (선택)').fill('서울, 부산');
+  await host.getByRole('button', { name: '목록에 저장' }).click();
+  await expect(host.getByRole('listitem')).toHaveCount(2);
+  await host.getByRole('link', { name: '입장 화면' }).click();
+  const phone = await device(browser, PHONE);
+  await phone.goto(`#/r/${code}`);
+  await host.getByRole('link', { name: '가상 학생 50명으로 연습하기' }).click();
+  await expect(host.getByTestId('joined')).toHaveText('50');
+  await host.getByRole('button', { name: '1번 문제 시작' }).click();
+  await expect(host.getByTestId('answer-count')).toHaveText('50', { timeout: 15_000 });
+  await host.getByRole('button', { name: '결과 보이기' }).click();
+  await expect(host.getByText('%')).toHaveCount(4);
+  expect(await host.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(SCREEN.height);
+  await host.getByRole('button', { name: '답변 마감' }).click();
+  await host.getByRole('button', { name: '다음 문제 (2번)' }).click();
+  await expect(host.getByTestId('answer-count')).toHaveText('50', { timeout: 15_000 });
+  await host.getByRole('button', { name: '결과 보이기' }).click();
+  await expect(host.getByRole('button', { name: /^서울 \d+명/ })).toBeVisible();
+  await expect(host.getByRole('button', { name: /^부산 \d+명/ })).toBeVisible();
+
+  // 실제 학생은 그대로 기다리고, 방에는 답도 낸 표시도 없다.
+  await expect(phone.getByText('곧 문제가 시작됩니다')).toBeVisible();
+  await host.getByRole('link', { name: '연습 끝내기' }).click();
+  await expect(host.getByRole('button', { name: '1번 문제 시작' })).toBeVisible();
+  await openEditor(host);
+  await expect(host.getByText('낸 문제')).toHaveCount(0);
+  await host.getByRole('button', { name: '답 전체 삭제' }).click();
+  await expect(host.getByRole('dialog')).toContainText('답 0개');
+});

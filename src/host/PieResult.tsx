@@ -1,4 +1,5 @@
 import { motion } from 'motion/react';
+import { CorrectBadge } from '../ui/CorrectBadge';
 import { pieSlices, slicePath } from './pie';
 import type { TallyRow } from './tally';
 
@@ -7,7 +8,7 @@ const COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17'
 const color = (index: number) => COLORS[index % COLORS.length];
 const RADIUS = 100;
 
-export function PieResult({ rows }: { rows: TallyRow[] }) {
+export function PieResult({ rows, correct }: { rows: TallyRow[]; correct: number | null }) {
   const slices = pieSlices(rows);
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-8 md:flex-row md:gap-16">
@@ -65,7 +66,10 @@ export function PieResult({ rows }: { rows: TallyRow[] }) {
             >
               {index + 1}
             </span>
-            <p className="min-w-0 flex-1 text-2xl leading-tight font-semibold">{row.label}</p>
+            <p className="min-w-0 flex-1 text-2xl leading-tight font-semibold">
+              {row.label}
+              {index === correct && <CorrectBadge />}
+            </p>
             <p className="ml-auto flex shrink-0 items-baseline whitespace-nowrap tabular-nums">
               <span className="text-3xl font-bold">{row.count}명</span>
               <span className="w-20 text-right text-[1.625rem] text-ink-soft">{row.percent}%</span>

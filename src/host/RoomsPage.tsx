@@ -5,7 +5,7 @@ import { useLibrary } from '../data/hooks';
 import { Brand } from './Brand';
 import { FIELD, PRIMARY, SECONDARY } from './buttons';
 import { forgetLastRoom, readLastRoom } from './last-room';
-import { pickedQuestions, type Picks } from './pick';
+import { NO_PICKS, pickedQuestions } from './pick';
 import { QuestionPicker } from './QuestionPicker';
 import { useAction } from './useAction';
 
@@ -16,7 +16,7 @@ const day = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' });
 export function RoomsPage() {
   const { library, failed } = useLibrary();
   const [title, setTitle] = useState('');
-  const [picks, setPicks] = useState<Picks>([]);
+  const [picks, setPicks] = useState(NO_PICKS);
   const [code, setCode] = useState('');
   const [showAll, setShowAll] = useState(false);
   const navigate = useNavigate();
@@ -29,9 +29,7 @@ export function RoomsPage() {
 
   const picked = library ? pickedQuestions(library, picks) : [];
   // 이름을 쓰지 않으면 처음 고른 그룹의 이름을 쓴다.
-  const groupTitle = picks
-    .map((id) => library?.groups.find((group) => group.id === id)?.title)
-    .find(Boolean);
+  const groupTitle = library?.groups.find((group) => group.id === picks.groups[0])?.title;
   const name = title.trim() || groupTitle || '';
   const rooms = library?.rooms ?? [];
 

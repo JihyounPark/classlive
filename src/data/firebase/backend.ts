@@ -121,6 +121,15 @@ async function deleteAllAnswers(db: Firestore, code: string) {
   return questions.docs.map((question) => question.ref);
 }
 
+/** 저장할 항목만 고른다. */
+const draftFields = ({ type, text, options, answer, samples }: QuestionDraft) => ({
+  type,
+  text,
+  options,
+  answer,
+  samples,
+});
+
 const sameAnswers = (a: QuestionDraft, b: QuestionDraft) =>
   a.type === b.type &&
   // 척도의 보기는 1점과 5점의 뜻이라 바꿔도 받은 점수는 그대로다.
@@ -164,8 +173,8 @@ const roomEntry = (code: string, title: string) => ({ kind: 'room', code, title,
 /** 방의 문제 목록 끝에 순서대로 더한다. */
 function putQuestions(batch: WriteBatch, db: Firestore, code: string, drafts: QuestionDraft[]) {
   const now = Date.now();
-  drafts.forEach(({ type, text, options }, index) =>
-    batch.set(doc(questionsRef(db, code)), { order: now + index, type, text, options }),
+  drafts.forEach((draft, index) =>
+    batch.set(doc(questionsRef(db, code)), { order: now + index, ...draftFields(draft) }),
   );
 }
 
@@ -255,10 +264,10 @@ export function createFirebaseBackend(): QuizBackend {
       };
     },
 
-    async saveLibraryQuestion({ type, text, options }, id) {
+    async saveLibraryQuestion(draft, id) {
       const { library } = await openLibrary();
-      if (id) await updateDoc(doc(library, id), { type, text, options });
-      else await setDoc(doc(library), { kind: 'question', order: Date.now(), type, text, options });
+      if (id) await updateDoc(doc(library, id), draftFields(draft));
+      else await setDoc(doc(library), { kind: 'question', order: Date.now(), ...draftFields(draft) });
     },
 
     async deleteLibraryQuestion(id) {
@@ -277,7 +286,8 @@ export function createFirebaseBackend(): QuizBackend {
 
     async copyToLibrary(drafts) {
       const { db, library } = await openLibrary();
-      const key = ({ type, text, options }: QuestionDraft) => JSON.stringify([type, text, options]);
+      const key = ({ type, text, options, answer }: QuestionDraft) =>
+        JSON.stringify([type, text, options, answer]);
       const entries = await getDocsFromServer(library);
       const saved = parseLibrary(entries.docs.map((entry) => ({ id: entry.id, data: entry.data() })));
       const known = new Set(saved.questions.map(key));
@@ -285,8 +295,8 @@ export function createFirebaseBackend(): QuizBackend {
       const batch = writeBatch(db);
       // 최근 것이 위에 오므로, 방에서의 순서대로 보이게 거꾸로 센다.
       const last = Date.now() + added.length;
-      added.forEach(({ type, text, options }, index) =>
-        batch.set(doc(library), { kind: 'question', order: last - index, type, text, options }),
+      added.forEach((draft, index) =>
+        batch.set(doc(library), { kind: 'question', order: last - index, ...draftFields(draft) }),
       );
       await batch.commit();
       return added.length;
@@ -390,11 +400,11 @@ export function createFirebaseBackend(): QuizBackend {
       );
     },
 
-    async addQuestion(code, { type, text, options }) {
+    async addQuestion(code, draft) {
       const ref = doc(questionsRef(teacherClient().db, code));
       const order = Date.now();
-      await setDoc(ref, { order, type, text, options });
-      return { id: ref.id, order, type, text, options, asked: false };
+      await setDoc(ref, { order, ...draftFields(draft) });
+      return { id: ref.id, order, ...draftFields(draft), asked: false };
     },
 
     async addQuestions(code, drafts) {
@@ -404,15 +414,15 @@ export function createFirebaseBackend(): QuizBackend {
       await batch.commit();
     },
 
-    async updateQuestion(code, question, { type, text, options }) {
+    async updateQuestion(code, question, draft) {
       const { db } = teacherClient();
       const ref = doc(questionsRef(db, code), question.id);
-      if (sameAnswers(question, { type, text, options })) {
-        await updateDoc(ref, { type, text, options });
+      if (sameAnswers(question, draft)) {
+        await updateDoc(ref, draftFields(draft));
         return;
       }
       await deleteAnswers(db, code, question.id);
-      await updateDoc(ref, { type, text, options, hidden: [], askedAt: deleteField() });
+      await updateDoc(ref, { ...draftFields(draft), hidden: [], askedAt: deleteField() });
     },
 
     async deleteQuestion(code, questionId) {
@@ -435,7 +445,8 @@ export function createFirebaseBackend(): QuizBackend {
       const batch = writeBatch(db);
       batch.update(doc(questionsRef(db, code), id), { askedAt: Date.now() });
       batch.update(roomRef(db, code), {
-        live: { questionId: id, type, text, options, open: true, showResult: false },
+        // 정답은 선생님이 공개할 때만 넣는다. 방 문서는 학생이 읽기 때문이다.
+        live: { questionId: id, type, text, options, open: true, showResult: false, answer: null },
       });
       await batch.commit();
     },

@@ -8,7 +8,7 @@ import { LibraryPage } from './LibraryPage';
 import { RoomsPage } from './RoomsPage';
 import { SignIn } from './SignIn';
 
-type View = 'home' | 'questions' | 'rooms' | 'room' | 'edit';
+type View = 'home' | 'questions' | 'rooms' | 'room' | 'edit' | 'practice';
 
 export default function HostPage({ view }: { view: View }) {
   const { code = '' } = useParams();
@@ -21,7 +21,7 @@ export default function HostPage({ view }: { view: View }) {
   if (view === 'rooms') return <RoomsPage />;
   return (
     <MotionConfig reducedMotion="user">
-      <HostRoom key={code} code={code} edit={view === 'edit'} />
+      <HostRoom key={code} code={code} view={view} />
     </MotionConfig>
   );
 }

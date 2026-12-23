@@ -60,6 +60,14 @@ export function Lobby({ room }: { room: Room }) {
               </Link>
             </div>
           )}
+          {!!questions?.length && (
+            <Link
+              to={`/host/${room.code}/practice`}
+              className="flex min-h-12 items-center text-lg font-semibold text-accent-deep underline underline-offset-4"
+            >
+              가상 학생 50명으로 연습하기
+            </Link>
+          )}
           <p role="alert" className="text-lg font-semibold text-danger">
             {problem}
           </p>

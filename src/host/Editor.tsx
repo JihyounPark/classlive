@@ -6,7 +6,7 @@ import { Brand } from './Brand';
 import { SECONDARY, SMALL } from './buttons';
 import { ConfirmDelete } from './ConfirmDelete';
 import { ImportDialog } from './ImportDialog';
-import { TYPE_NAMES } from './question-types';
+import { optionSummary, TYPE_NAMES } from './question-types';
 import { QuestionForm } from './QuestionForm';
 import { useAction } from './useAction';
 
@@ -116,7 +116,7 @@ export function Editor({ room }: { room: Room }) {
               </p>
               <p className="mt-1 text-xl font-bold">{question.text}</p>
               {question.type === 'choice' && (
-                <p className="mt-1 text-base text-ink-soft">{question.options.join(' / ')}</p>
+                <p className="mt-1 text-base text-ink-soft">{optionSummary(question)}</p>
               )}
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" className={SMALL} disabled={busy} onClick={() => start(question)}>

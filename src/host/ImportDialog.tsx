@@ -3,7 +3,7 @@ import type { QuestionDraft } from '../data';
 import { useLibrary } from '../data/hooks';
 import { PRIMARY, SECONDARY } from './buttons';
 import { Dialog } from './Dialog';
-import { pickedQuestions, type Picks } from './pick';
+import { NO_PICKS, pickedQuestions } from './pick';
 import { QuestionPicker } from './QuestionPicker';
 import { useAction } from './useAction';
 
@@ -16,7 +16,7 @@ export function ImportDialog({
   onClose: () => void;
 }) {
   const { library, failed } = useLibrary();
-  const [picks, setPicks] = useState<Picks>([]);
+  const [picks, setPicks] = useState(NO_PICKS);
   const { busy, error, run } = useAction();
   const picked = library ? pickedQuestions(library, picks) : [];
 

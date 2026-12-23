@@ -19,6 +19,7 @@ export function App() {
           <Route path="/host/rooms" element={<HostPage view="rooms" />} />
           <Route path="/host/:code" element={<HostPage view="room" />} />
           <Route path="/host/:code/edit" element={<HostPage view="edit" />} />
+          <Route path="/host/:code/practice" element={<HostPage view="practice" />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

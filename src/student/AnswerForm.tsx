@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { AnswerClosedError, backend, type AnswerValue, type LiveQuestion, type Room } from '../data';
 import { useMyAnswer } from '../data/hooks';
+import { CorrectBadge } from '../ui/CorrectBadge';
 
 export function AnswerForm({ room, live }: { room: Room; live: LiveQuestion }) {
   const saved = useMyAnswer(room.code, live.questionId);
@@ -40,6 +41,10 @@ export function AnswerForm({ room, live }: { room: Room; live: LiveQuestion }) {
 
   function status() {
     if (error) return error;
+    if (!live.open && live.answer !== null) {
+      if (saved === live.answer) return '정답입니다.';
+      return `정답은 ${live.answer + 1}번입니다.`;
+    }
     if (!live.open) return submitted ? '표시된 답으로 제출되었습니다.' : '제출한 답이 없습니다.';
     if (submitted && !changed) return '제출되었습니다. 마감 전까지 바꿀 수 있습니다.';
     if (submitted) return '아직 바뀌지 않았습니다. 아래 버튼을 눌러 주세요.';
@@ -120,7 +125,10 @@ export function AnswerForm({ room, live }: { room: Room; live: LiveQuestion }) {
               >
                 {index + 1}
               </span>
-              <span className="min-w-0">{option}</span>
+              <span className="min-w-0">
+                {option}
+                {!live.open && index === live.answer && <CorrectBadge />}
+              </span>
             </button>
           );
         })}
