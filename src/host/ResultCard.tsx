@@ -1,7 +1,9 @@
-import type { AnswerValue, SavedQuestion } from '../data';
+import { answersId, type AnswerValue, type SavedQuestion } from '../data';
 import { useAnswers, useHiddenWords } from '../data/hooks';
 import { CorrectBadge } from '../ui/CorrectBadge';
+import { color, Pie } from './PieResult';
 import { tallyChoices, tallyScale } from './tally';
+import type { ChoiceView } from './useChoiceView';
 import { tallyWords } from './words';
 
 const WORDS = 8;
@@ -13,6 +15,7 @@ export function ResultCard({
   number,
   shown,
   correct,
+  view,
   disabled,
   onPick,
 }: {
@@ -23,10 +26,14 @@ export function ResultCard({
   shown: boolean;
   /** 공개한 정답의 보기 번호 */
   correct: number | null;
+  /** 객관식 차트 모양 */
+  view: ChoiceView;
   disabled: boolean;
   onPick: () => void;
 }) {
-  const { values, failed } = useAnswers(code, question.id);
+  // 다시 투표했으면 마지막 결과를 보이고, 처음 결과와의 비교는 크게 볼 때 보인다.
+  const place = answersId(question.id, question.revoted ? 2 : 1);
+  const { values, failed } = useAnswers(code, place);
 
   function result() {
     if (failed) {
@@ -37,10 +44,10 @@ export function ResultCard({
       );
     }
     if (question.type === 'choice') {
-      return <Choices options={question.options} values={values} correct={correct} />;
+      return <Choices options={question.options} values={values} correct={correct} view={view} />;
     }
     if (question.type === 'scale') return <Scale values={values} />;
-    return <Words code={code} questionId={question.id} values={values} />;
+    return <Words code={code} questionId={place} values={values} />;
   }
 
   return (
@@ -50,7 +57,9 @@ export function ResultCard({
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 text-base font-semibold text-ink-soft">
-        <span className="tabular-nums">응답 {values.length}명</span>
+        <span className="tabular-nums">
+          응답 {values.length}명{question.revoted && ' · 다시 투표함'}
+        </span>
         {shown && <span className="text-accent-deep">강의실에 표시 중</span>}
       </div>
       <h2 className="text-lg leading-snug font-bold sm:text-xl">
@@ -74,14 +83,38 @@ function Choices({
   options,
   values,
   correct,
+  view,
 }: {
   options: string[];
   values: AnswerValue[];
   correct: number | null;
+  view: ChoiceView;
 }) {
+  const rows = tallyChoices(options, values);
+  if (view === 'pie') {
+    return (
+      <div className="flex flex-wrap items-center gap-4">
+        <Pie rows={rows} className="mx-auto w-28 sm:w-32" />
+        <ol className="grid min-w-0 flex-1 basis-32 gap-1.5">
+          {rows.map((row, index) => (
+            <li key={index} className="flex items-start gap-2 text-base leading-tight font-semibold">
+              <span aria-hidden className="mt-0.5 size-4 shrink-0 rounded" style={{ background: color(index) }} />
+              <span className="line-clamp-2 min-w-0 flex-1">
+                {index + 1}. {row.label}
+                {index === correct && <CorrectBadge />}
+              </span>
+              <span className="shrink-0 text-right whitespace-nowrap tabular-nums">
+                <strong>{row.count}명</strong> <span className="text-ink-soft">{row.percent}%</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
+  }
   return (
     <ol className="grid gap-2">
-      {tallyChoices(options, values).map((row, index) => (
+      {rows.map((row, index) => (
         <li key={index} className="text-base leading-tight">
           <p className="line-clamp-2 font-semibold">
             {index + 1}. {row.label}

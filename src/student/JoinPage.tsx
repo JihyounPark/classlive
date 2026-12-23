@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { isRoomCode } from '../data';
 import { AppName } from '../ui/AppName';
 
 export function JoinPage() {
   const [code, setCode] = useState('');
   const navigate = useNavigate();
-  const ready = code.length === 4;
+  const ready = isRoomCode(code);
 
   function join(event: FormEvent) {
     event.preventDefault();
@@ -20,15 +21,15 @@ export function JoinPage() {
         <label htmlFor="code" className="block text-3xl font-bold">
           방 번호를 입력하세요
         </label>
-        <p className="mt-2 text-lg text-ink-soft">교실 화면에 보이는 숫자 4자리입니다.</p>
+        <p className="mt-2 text-lg text-ink-soft">교실 화면에 보이는 숫자 6자리입니다.</p>
         <input
           id="code"
           value={code}
-          onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 4))}
+          onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
           inputMode="numeric"
           autoComplete="off"
-          placeholder="0000"
-          className="mt-6 h-24 w-full rounded-2xl border-2 border-line bg-surface pl-[0.3em] text-center text-6xl font-bold tracking-[0.3em] tabular-nums placeholder:text-line focus:border-accent focus:outline-none"
+          placeholder="000000"
+          className="mt-6 h-24 w-full rounded-2xl border-2 border-line bg-surface pl-[0.15em] text-center text-5xl font-bold tracking-[0.15em] tabular-nums placeholder:text-line focus:border-accent focus:outline-none"
         />
         <button
           type="submit"

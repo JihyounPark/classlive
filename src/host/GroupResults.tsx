@@ -1,12 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { LiveQuestion, Room } from '../data';
-import { useAnswers, useQuestions, useRoomBackend } from '../data/hooks';
+import { useQuestions, useRoomBackend } from '../data/hooks';
 import { Brand } from './Brand';
 import { PRIMARY, SECONDARY } from './buttons';
 import { ClassroomButton } from './ClassroomButton';
-import { QuestionBoard } from './QuestionBoard';
+import { CHOICE_VIEWS, QuestionBoard, SHOWN } from './QuestionBoard';
 import { ResultCard } from './ResultCard';
 import { useAction } from './useAction';
+import { useChoiceView } from './useChoiceView';
+import { useRounds } from './useRounds';
+import { useStageScale } from './useStageScale';
+import { ViewSwitch } from './ViewSwitch';
 
 const LINK = 'min-h-12 text-lg font-semibold text-accent-deep underline underline-offset-4';
 const COMPACT = 'max-sm:min-h-12 max-sm:px-1 max-sm:text-base max-sm:leading-tight';
@@ -28,7 +32,9 @@ export function GroupResults({
   practice?: ReactNode;
   onLeave: () => void;
 }) {
+  useStageScale();
   const backend = useRoomBackend();
+  const [view, setView] = useChoiceView();
   const { questions, failed } = useQuestions(room.code);
   const { busy, error, run } = useAction();
   const [large, setLarge] = useState(false);
@@ -36,7 +42,7 @@ export function GroupResults({
 
   const all = (questions ?? []).map((question, index) => ({ question, number: index + 1 }));
   const asked = all.filter(({ question }) => question.asked);
-  const picked = all.find(({ question }) => question.id === live?.questionId);
+  const picked = all.find(({ question }) => question.id === live?.baseId);
   const correct = picked?.question.answer ?? null;
   const zoomed = large && live !== null;
   const problem = failed ? '문제를 읽지 못했습니다. 화면을 새로고침해 주세요.' : error;
@@ -75,9 +81,17 @@ export function GroupResults({
       <section hidden={zoomed} className="flex-1 px-[clamp(1.25rem,4vw,4rem)] py-4 sm:py-6">
         {asked.length > 0 ? (
           <>
-            <p className="text-lg text-ink-soft">
-              결과를 누르면 강의실 화면에 나타납니다. 누르기 전에는 이 화면에만 보입니다.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <p className="min-w-0 flex-1 basis-72 text-lg text-ink-soft">
+                결과를 누르면 강의실 화면에 나타납니다. 누르기 전에는 이 화면에만 보입니다.
+              </p>
+              {asked.some(({ question }) => question.type === 'choice') && (
+                <div className="flex items-center gap-3">
+                  <span className="text-lg font-semibold">객관식 차트</span>
+                  <ViewSwitch label="차트 모양" options={CHOICE_VIEWS} value={view} onChange={setView} />
+                </div>
+              )}
+            </div>
             <ol
               aria-label="문제별 결과"
               className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))] sm:gap-5"
@@ -88,11 +102,12 @@ export function GroupResults({
                   code={room.code}
                   question={question}
                   number={number}
-                  shown={question.id === live?.questionId}
-                  correct={question.id === live?.questionId ? live.answer : null}
+                  shown={question.id === live?.baseId}
+                  correct={question.id === live?.baseId ? live.answer : null}
+                  view={view}
                   disabled={busy}
                   onPick={() => {
-                    if (question.id === live?.questionId) return;
+                    if (question.id === live?.baseId) return;
                     void run(() => backend.reviewQuestion(room.code, question));
                   }}
                 />
@@ -114,6 +129,14 @@ export function GroupResults({
             <p role="alert" className="text-xl font-semibold text-danger empty:hidden">
               {problem}
             </p>
+            {live?.round === 2 && zoomed && (
+              <ViewSwitch
+                label="보일 결과"
+                options={SHOWN}
+                value={live.shown}
+                onChange={(shown) => void run(() => backend.updateLive(room.code, { shown }))}
+              />
+            )}
             {live && (
               <div className="grid w-full auto-cols-fr grid-flow-col gap-2 sm:ml-auto sm:flex sm:w-auto sm:flex-wrap sm:gap-3">
                 <button type="button" className={`${SECONDARY} ${COMPACT}`} disabled={busy} onClick={clear}>
@@ -133,6 +156,24 @@ export function GroupResults({
                     {live.answer === null ? '정답 보이기' : '정답 숨기기'}
                   </button>
                 )}
+                {picked && !picked.question.revoted && room.entry !== 'ended' && (
+                  <button
+                    type="button"
+                    className={`${SECONDARY} ${COMPACT}`}
+                    disabled={busy}
+                    onClick={() =>
+                      void run(() =>
+                        backend.startQuestion(room.code, picked.question, {
+                          showResult: false,
+                          once: room.settings.once,
+                          round: 2,
+                        }),
+                      )
+                    }
+                  >
+                    토론하고 다시 투표
+                  </button>
+                )}
                 <button type="button" className={`${PRIMARY} ${COMPACT}`} onClick={() => setLarge(!zoomed)}>
                   {zoomed ? '모든 결과 보기' : '크게 보기'}
                 </button>
@@ -147,8 +188,8 @@ export function GroupResults({
 
 /** 강의실에 띄운 결과를 교수 화면에서도 크게 본다. 차트 모양을 바꾸고 주관식 답을 숨길 수 있다. */
 function Large({ code, live }: { code: string; live: LiveQuestion }) {
-  const { values } = useAnswers(code, live.questionId);
+  const { values, first } = useRounds(code, live);
   return (
-    <QuestionBoard key={live.questionId} code={code} live={live} values={values} showResult readOnly={false} />
+    <QuestionBoard key={live.questionId} code={code} live={live} values={values} first={first} showResult readOnly={false} />
   );
 }

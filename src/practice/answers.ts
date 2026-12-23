@@ -1,4 +1,4 @@
-import type { AnswerValue, QuestionDraft } from '../data';
+import type { AnswerValue, QuestionDraft, Round } from '../data';
 
 type Random = () => number;
 
@@ -44,11 +44,16 @@ function weighted(weights: number[], random: Random): number {
 }
 
 /** 문제 하나에 답할 때마다 새 답을 돌려주는 함수를 만든다. 반 전체의 쏠림은 문제마다 한 번 정한다. */
-export function answerer(question: QuestionDraft, random: Random = Math.random): () => AnswerValue {
+export function answerer(
+  question: QuestionDraft,
+  random: Random = Math.random,
+  round: Round = 1,
+): () => AnswerValue {
   if (question.type === 'choice') {
-    // 정답이 있으면 조금 더 많이 고른다.
+    // 정답이 있으면 조금 더 많이 고르고, 토론한 뒤에는 훨씬 더 많이 고른다.
+    const known = round === 2 ? 4 : 1.2;
     const weights = question.options.map(
-      (_, index) => 0.3 + random() + (index === question.answer ? 1.2 : 0),
+      (_, index) => 0.3 + random() + (index === question.answer ? known : 0),
     );
     return () => weighted(weights, random);
   }

@@ -1,3 +1,6 @@
+/** 방 번호의 모양. 6자리로 늘리기 전에 만든 4자리 방도 계속 연다. */
+export const isRoomCode = (code: string) => /^(\d{4}|\d{6})$/.test(code);
+
 export type AnswerValue = string | number;
 
 /** 학생에게 보이는 문제 */
@@ -14,6 +17,8 @@ export interface QuestionDraft extends QuestionBody {
   answer: number | null;
   /** 주관식 연습에서 가상 학생이 쓸 예상 답 */
   samples: string[];
+  /** 풀이 시간(초). null이면 제한이 없다. */
+  seconds: number | null;
 }
 
 /** 미리 써 둔 문제. 교사만 읽는다. */
@@ -22,7 +27,44 @@ export interface SavedQuestion extends QuestionDraft {
   order: number;
   /** 답을 받은 적이 있다. 답을 지우면 다시 false가 된다. */
   asked: boolean;
+  /** 토론한 뒤 다시 투표한 적이 있다. 처음 답과 다시 낸 답이 따로 남아 있다. */
+  revoted: boolean;
 }
+
+/** 처음 투표와 다시 투표 */
+export type Round = 1 | 2;
+
+/** 한 문제의 답이 모이는 자리. 다시 투표는 다른 자리에 모아 처음 답을 남긴다. */
+export const answersId = (questionId: string, round: Round) =>
+  round === 2 ? `${questionId}-r2` : questionId;
+
+/** 방마다 정하는 진행 방식 */
+export interface RoomSettings {
+  /** 한 번만 낼 수 있다. 아니면 마감 전까지 바꿀 수 있다. */
+  once: boolean;
+  /** 마감하면 결과를 잠깐 보인 뒤 다음 문제로 저절로 넘어간다. */
+  auto: boolean;
+}
+
+export const DEFAULT_SETTINGS: RoomSettings = { once: false, auto: false };
+
+/**
+ * open: 누구나 들어온다. locked: 먼저 들어온 휴대폰만 계속 쓴다. ended: 아무도 들어올 수 없고 결과만 남는다.
+ */
+export type Entry = 'open' | 'locked' | 'ended';
+
+/** 남은 시간. 답을 받는 동안에는 풀이 시간이고, 마감한 뒤에는 다음 문제로 넘어가기까지의 시간이다. */
+export interface Timer {
+  /** 처음 주어진 시간(밀리초) */
+  total: number;
+  /** 끝나는 때. 이 기기의 시계에 맞춘 값이다. 멈춰 두었으면 null */
+  endsAt: number | null;
+  /** 멈춰 둔 동안 남은 시간(밀리초) */
+  left: number;
+}
+
+/** 다시 투표한 문제에서 강의실 화면에 보일 결과 */
+export type Shown = 'first' | 'second' | 'both';
 
 /** 방과 상관없이 만들어 둔 문제. 방에는 복사해 넣으므로 고치거나 지워도 이미 만든 방은 그대로다. */
 export interface LibraryQuestion extends QuestionDraft {
@@ -52,7 +94,18 @@ export interface Library {
 
 /** 지금 진행 중인 문제. 학생은 이것만 볼 수 있다. */
 export interface LiveQuestion extends QuestionBody {
+  /** 답이 모이는 자리. 다시 투표 중이면 문제의 id와 다르다. */
   questionId: string;
+  /** 문제 목록에서의 id */
+  baseId: string;
+  round: Round;
+  /** 다시 투표했을 때만 쓴다. */
+  shown: Shown;
+  /** 한 번 낸 답은 바꿀 수 없다. */
+  once: boolean;
+  timer: Timer | null;
+  /** 늦게 온 학생을 위해 강의실 화면에 문제 대신 QR을 띄운다. */
+  qr: boolean;
   open: boolean;
   /** 강의실 화면에도 통계를 보인다. 교수 화면에는 늘 보인다. */
   showResult: boolean;
@@ -65,7 +118,26 @@ export interface LiveQuestion extends QuestionBody {
 export interface Room {
   code: string;
   title: string;
+  settings: RoomSettings;
+  entry: Entry;
+  /** 답을 모두 지운 때. 바뀌면 들어와 있던 학생이 입장 표시를 다시 남긴다. */
+  clearedAt: number;
+  /** 입장한 학생 수를 세고 있다. 문제를 진행하는 동안에는 세지 않는다. */
+  lobby: boolean;
   live: LiveQuestion | null;
+}
+
+/** 진행 중인 문제에서 교수가 바꿀 수 있는 것 */
+export type LiveChange = Partial<
+  Pick<LiveQuestion, 'open' | 'showResult' | 'answer' | 'timer' | 'shown' | 'qr'>
+>;
+
+export interface StartOptions {
+  /** 강의실 화면에도 통계를 보일지 */
+  showResult: boolean;
+  once: boolean;
+  /** 2이면 처음 답을 남겨 둔 채 다시 투표한다. */
+  round?: Round;
 }
 
 /** 한 문제에 모인 답 */
@@ -113,6 +185,8 @@ export interface QuizBackend {
     questionId: string,
     onChange: (value: AnswerValue | null) => void,
   ): Unsubscribe;
+  /** 방에 들어왔다고 알린다. 선생님이 입장한 학생 수를 볼 수 있다. */
+  markJoined(code: string): Promise<void>;
   /** 이 문제를 보고 있다고 알린다. 이미 답했으면 아무것도 바꾸지 않는다. */
   markPresent(code: string, questionId: string): Promise<void>;
   /** 저장이 확인된 뒤에 끝난다. 마감됐으면 AnswerClosedError를 던진다. */
@@ -135,11 +209,18 @@ export interface QuizBackend {
   /** 그룹만 지운다. 문제는 남는다. */
   deleteGroup(id: string): Promise<void>;
   /** 쓰이지 않는 번호로 방을 만들어 문제를 순서대로 넣고, 그 번호를 돌려준다. */
-  createRoom(title: string, questions: QuestionDraft[]): Promise<string>;
+  createRoom(title: string, questions: QuestionDraft[], settings: RoomSettings): Promise<string>;
+  saveSettings(code: string, settings: RoomSettings): Promise<void>;
+  /** 입장을 마감하거나 다시 연다. 방을 끝내면 진행 중이던 문제도 내린다. */
+  setEntry(code: string, entry: Entry): Promise<void>;
+  /** 진행 중인 문제가 없고 끝낸 방이 아니면 입장한 학생을 세기 시작한다. */
+  openLobby(code: string): Promise<void>;
   /** 내가 만든 방이면 쓰던 방 목록에 올린다. */
   rememberRoom(code: string): Promise<void>;
   /** 내가 만든 방이 아니면 missing으로 알린다. */
   watchOwnRoom(code: string, onChange: (state: RoomState) => void): Unsubscribe;
+  /** 요즘 입장한 학생 수. 예전 수업에 들어왔던 학생은 세지 않는다. */
+  watchJoined(code: string, onChange: (count: number) => void, onError: () => void): Unsubscribe;
   watchAnswers(
     code: string,
     questionId: string,
@@ -171,8 +252,8 @@ export interface QuizBackend {
   deleteQuestion(code: string, questionId: string): Promise<void>;
   /** 두 문제의 순서를 맞바꾼다. */
   swapQuestions(code: string, a: SavedQuestion, b: SavedQuestion): Promise<void>;
-  /** 이 문제의 답을 받기 시작한다. showResult는 강의실 화면에도 통계를 보일지 정한다. */
-  startQuestion(code: string, question: SavedQuestion, showResult: boolean): Promise<void>;
+  /** 이 문제의 답을 받기 시작한다. 풀이 시간이 있으면 시간도 흐르기 시작한다. */
+  startQuestion(code: string, question: SavedQuestion, options: StartOptions): Promise<void>;
   /** 끝낸 문제의 결과를 강의실 화면에 띄운다. 답은 받지 않는다. */
   reviewQuestion(code: string, question: SavedQuestion): Promise<void>;
   /** 서버에 있는 답의 수. questionId가 없으면 방 전체를 센다. */
@@ -181,10 +262,7 @@ export interface QuizBackend {
   clearAnswers(code: string): Promise<void>;
   /** 답, 문제, 방 순서로 지운다. 되돌릴 수 없다. */
   deleteRoom(code: string): Promise<void>;
-  updateLive(
-    code: string,
-    change: Partial<Pick<LiveQuestion, 'open' | 'showResult' | 'answer'>>,
-  ): Promise<void>;
+  updateLive(code: string, change: LiveChange): Promise<void>;
   /** 진행 중인 문제를 내린다. 받은 답은 남는다. */
   endQuestion(code: string): Promise<void>;
 }
@@ -193,6 +271,7 @@ export interface QuizBackend {
 export type RoomBackend = Pick<
   QuizBackend,
   | 'watchOwnRoom'
+  | 'watchJoined'
   | 'watchAnswers'
   | 'watchHiddenWords'
   | 'hideWord'

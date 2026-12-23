@@ -1,7 +1,19 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { SavedQuestion } from '../../src/data';
 import { answerer, normal, shortAnswers } from '../../src/practice/answers';
+import { answersId, DEFAULT_SETTINGS, type LiveQuestion, type Room } from '../../src/data/types';
 import { createSimulation } from '../../src/practice/simulation';
+
+const room: Room = {
+  code: '1234',
+  title: '수업',
+  settings: DEFAULT_SETTINGS,
+  entry: 'open',
+  clearedAt: 0,
+  lobby: false,
+  live: null,
+};
+const options = { showResult: false, once: false };
 
 const question = (extra: Partial<SavedQuestion>): SavedQuestion => ({
   id: 'q',
@@ -12,6 +24,8 @@ const question = (extra: Partial<SavedQuestion>): SavedQuestion => ({
   answer: null,
   samples: [],
   asked: false,
+  revoted: false,
+  seconds: null,
   ...extra,
 });
 
@@ -52,11 +66,11 @@ afterEach(() => void vi.useRealTimers());
 
 test('50명이 들어와 답하고, 마감하면 멈췄다가 다시 받으면 이어진다', async () => {
   const saved = question({});
-  const simulation = createSimulation({ code: '1234', title: '수업', live: null }, [saved]);
+  const simulation = createSimulation(room, [saved]);
   let joined = 0;
   let count = 0;
-  simulation.watchJoined((value) => (joined = value));
-  await simulation.startQuestion('1234', saved, false);
+  simulation.watchJoined('1234', (value) => (joined = value), () => {});
+  await simulation.startQuestion('1234', saved, options);
   simulation.watchAnswers('1234', 'q', ({ values }) => (count = values.length), () => {});
   vi.advanceTimersByTime(5000);
   expect(joined).toBe(50);
@@ -74,21 +88,44 @@ test('50명이 들어와 답하고, 마감하면 멈췄다가 다시 받으면 �
 
 test('다음 문제로 넘어가도 앞 문제의 답이 남아 결과를 모아 볼 수 있다', async () => {
   const [one, two] = [question({ id: 'one' }), question({ id: 'two' })];
-  const simulation = createSimulation({ code: '1234', title: '수업', live: null }, [one, two]);
+  const simulation = createSimulation(room, [one, two]);
   const counts: Record<string, number> = {};
   for (const { id } of [one, two]) {
     simulation.watchAnswers('1234', id, ({ values }) => (counts[id] = values.length), () => {});
   }
-  await simulation.startQuestion('1234', one, false);
+  await simulation.startQuestion('1234', one, options);
   vi.advanceTimersByTime(30_000);
-  await simulation.startQuestion('1234', two, false);
+  await simulation.startQuestion('1234', two, options);
   expect(counts).toEqual({ one: 50, two: 0 });
   vi.advanceTimersByTime(30_000);
   await simulation.endQuestion('1234');
   let live: unknown;
-  simulation.watchSnapshot((snapshot) => (live = { ...snapshot.live, count: snapshot.values.length }));
+  simulation.watchSnapshot((snapshot) => (live = { ...snapshot.live, count: snapshot.answers.one?.length }));
   await simulation.reviewQuestion('1234', one);
   expect(live).toMatchObject({ questionId: 'one', open: false, showResult: true, review: true, answer: null, count: 50 });
   expect(counts).toEqual({ one: 50, two: 50 });
+  simulation.stop();
+});
+
+test('다시 투표해도 처음 답이 그대로 남는다', async () => {
+  const saved = question({ id: 'one', answer: 0, seconds: 20 });
+  const simulation = createSimulation(room, [saved]);
+  await simulation.startQuestion('1234', saved, options);
+  vi.advanceTimersByTime(30_000);
+  let first: unknown[] = [];
+  let second: unknown[] = [];
+  simulation.watchAnswers('1234', 'one', ({ values }) => (first = values), () => {});
+  simulation.watchAnswers('1234', answersId('one', 2), ({ values }) => (second = values), () => {});
+  const before = [...first];
+  await simulation.startQuestion('1234', saved, { ...options, round: 2 });
+  let live: LiveQuestion | null = null;
+  let questions: SavedQuestion[] = [];
+  simulation.watchSnapshot((snapshot) => (live = snapshot.live));
+  simulation.watchQuestions('1234', (next) => (questions = next), () => {});
+  expect(live).toMatchObject({ baseId: 'one', round: 2, shown: 'both', timer: { total: 20_000 } });
+  vi.advanceTimersByTime(30_000);
+  expect(first).toEqual(before);
+  expect(second).toHaveLength(50);
+  expect(questions[0]).toMatchObject({ asked: true, revoted: true });
   simulation.stop();
 });

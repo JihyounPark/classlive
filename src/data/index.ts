@@ -3,3 +3,4 @@ import type { QuizBackend } from './types';
 
 export const backend: QuizBackend = createFirebaseBackend();
 export * from './types';
+export * from './clock';

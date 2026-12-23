@@ -148,3 +148,23 @@ test('선생님은 답 120개를 세고 한 번에 지운 뒤 문제와 방을 �
   await assertSucceeds(deleteDoc(doc(teacher, `${ROOM}/questions/q1`)));
   await assertSucceeds(deleteDoc(doc(teacher, ROOM)));
 });
+
+test('입장 표시와 다시 투표는 그때만 쓸 수 있고, 끝난 방에는 아무것도 쓸 수 없다', async () => {
+  const live = (value: unknown) => assertSucceeds(updateDoc(doc(db('t'), ROOM), { live: value }));
+  const lobby = doc(db('a'), `${ROOM}/questions/lobby/answers/${A}`);
+  const second = doc(db('a'), `${ROOM}/questions/q1-r2/answers/${A}`);
+  await assertFails(setDoc(lobby, answer(10)));
+  await live({ questionId: 'lobby', open: true });
+  await assertSucceeds(setDoc(lobby, answer(10)));
+  await assertFails(setDoc(second, answer(0)));
+  // 다시 투표하는 동안 처음 답은 고칠 수 없다.
+  await live({ questionId: 'q1-r2', open: true });
+  await assertSucceeds(setDoc(second, answer(0)));
+  await assertFails(setDoc(doc(db('a'), `${ANSWERS}/${A}`), answer(0)));
+  await assertSucceeds(updateDoc(doc(db('t'), ROOM), { live: null, entry: 'ended' }));
+  await assertFails(setDoc(lobby, answer(10)));
+  await assertFails(setDoc(second, answer(1)));
+  // 입장 마감과 설정은 방 주인만 바꾼다.
+  await assertFails(updateDoc(doc(db('a'), ROOM), { entry: 'open' }));
+  await assertFails(updateDoc(doc(db('t2'), ROOM), { entry: 'open' }));
+});

@@ -4,7 +4,7 @@ import { ClassroomView } from './Classroom';
 import { openClassroom } from './open-classroom';
 
 /** 휴대폰과 태블릿은 창을 나란히 둘 수 없어, 새 탭을 열면 교수 화면이 가려진다. */
-const isTouchDevice = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
+export const isTouchDevice = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
 
 /** 강의실 화면을 연다. 컴퓨터에서는 새 창으로, 휴대폰에서는 그 자리에서 미리 보여 준다. */
 export function ClassroomButton({

@@ -17,6 +17,8 @@
   --color-accent-deep: #1757ac;
   --color-accent-wash: #e9f2fd;
   --color-bar: #257de0;
+  /* 다시 투표했을 때 처음 결과 */
+  --color-bar-first: #8ea0b8;
   --color-open: #007a3d;
   --color-open-wash: #e3f4ea;
   --color-danger: #b3261e;
@@ -33,9 +35,9 @@
     overflow-wrap: anywhere;
     -webkit-tap-highlight-color: transparent;
   }
-  /* 큰 교실 화면에서는 글자와 간격이 화면 폭에 맞춰 함께 커진다. */
+  /* 교실에 띄우는 화면에서만 글자와 간격이 화면 폭에 맞춰 함께 커진다. 준비 화면은 넓은 만큼 더 담는다. */
   @media (min-width: 1280px) {
-    html {
+    html[data-stage] {
       font-size: clamp(16px, 1.25vw, 40px);
     }
   }
@@ -51,23 +53,29 @@
   }
 }
 
-/* 휴대폰의 진행 버튼. 두 칸씩 놓고, 폭이 되면 버튼 다섯 개를 두 줄에 담아 통계를 덜 가린다. */
+/* 휴대폰의 진행 버튼. 두 칸씩 놓고, 폭이 되면 세 칸이나 네 칸씩 담아 통계를 덜 가린다. */
 @layer components {
   .stage-actions {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 0.5rem;
   }
   .stage-actions > * {
-    grid-column: span 3;
-  }
-  .stage-actions > :last-child:nth-child(odd) {
     grid-column: span 6;
   }
+  .stage-actions > :last-child:nth-child(odd) {
+    grid-column: span 12;
+  }
   @media (min-width: 440px) {
+    .stage-actions > :first-child:nth-last-child(4),
+    .stage-actions > :first-child:nth-last-child(4) ~ * {
+      grid-column: span 3;
+    }
+    .stage-actions > :first-child:nth-last-child(6),
+    .stage-actions > :first-child:nth-last-child(6) ~ *,
     .stage-actions > :nth-child(3):nth-last-child(3),
     .stage-actions > :nth-child(3):nth-last-child(3) ~ * {
-      grid-column: span 2;
+      grid-column: span 4;
     }
   }
 }

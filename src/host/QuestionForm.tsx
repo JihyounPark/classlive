@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { QuestionDraft } from '../data';
 import { FIELD, PRIMARY, SECONDARY } from './buttons';
+import { PhonePreview } from './PhonePreview';
 import { TYPE_NAMES } from './question-types';
+import { TimeSelect } from './TimeSelect';
 import { useAction } from './useAction';
 import { ViewSwitch } from './ViewSwitch';
 
@@ -32,12 +34,21 @@ export function QuestionForm({
   onSave,
   onCancel,
   onStart,
+  onDirty,
+  preview = false,
+  extra,
 }: {
   question?: QuestionDraft;
   onSave: (draft: QuestionDraft) => Promise<void>;
   onCancel?: () => void;
   /** 저장하고 바로 시작한다. 방 안에서만 쓴다. */
   onStart?: (draft: QuestionDraft) => Promise<void>;
+  /** 저장하지 않은 내용이 있는지 알린다. */
+  onDirty?: (dirty: boolean) => void;
+  /** 옆에 학생 화면 모양을 함께 보인다. */
+  preview?: boolean;
+  /** 버튼 줄 끝에 더 놓을 것 */
+  extra?: ReactNode;
 }) {
   const [type, setType] = useState<QuestionDraft['type']>(question?.type ?? 'choice');
   const [ends, setEnds] = useState(question?.type === 'scale' ? question.options : SCALE_ENDS);
@@ -49,6 +60,7 @@ export function QuestionForm({
   /** 정답 보기의 입력란 번호 */
   const [correct, setCorrect] = useState(question?.answer ?? null);
   const [samples, setSamples] = useState(question?.samples.join(', ') ?? '');
+  const [seconds, setSeconds] = useState(question?.seconds ?? null);
   const { busy, error, run } = useAction();
 
   // 비워 둔 보기는 빼고 낸다.
@@ -66,7 +78,19 @@ export function QuestionForm({
     options: sent,
     answer,
     samples: type === 'short' ? splitSamples(samples) : [],
+    seconds,
   };
+  // 저장한 뒤 새 문제를 쓸 때는 비어 있는 것이 처음 상태다.
+  const written = JSON.stringify([type, text, options, ends, correct, samples, seconds]);
+  const [untouched] = useState(written);
+  // 저장하는 동안에는 이미 보낸 내용이므로 버릴지 묻지 않는다.
+  const dirty = !busy && (question ? written !== untouched : text.trim() !== '' || filled.length > 0);
+  useEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+    // 알리는 함수는 그릴 때마다 새로 만들어지므로 지켜보지 않는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirty]);
 
   function clear() {
     setText('');
@@ -86,7 +110,7 @@ export function QuestionForm({
     if (ready) send(onSave);
   }
 
-  return (
+  const form = (
     <form onSubmit={submit} className="rounded-3xl border border-line bg-surface p-5 sm:p-8">
       {/* 저장하는 동안 쓴 글은 저장이 끝날 때 지워지므로 입력을 막는다. */}
       <fieldset disabled={busy} className="min-w-0">
@@ -107,7 +131,7 @@ export function QuestionForm({
       />
       {type === 'choice' && (
         <>
-          <div className="mt-4 grid gap-2">
+          <div className={`mt-4 grid gap-2 ${preview ? 'min-[1440px]:grid-cols-2 min-[1440px]:gap-x-5' : ''}`}>
             {options.map((option, index) => (
               <div key={index} className="flex gap-2">
                 <input
@@ -193,7 +217,14 @@ export function QuestionForm({
           </p>
         </div>
       )}
-      <div className="mt-4 flex flex-wrap gap-3">
+      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <label htmlFor="seconds" className="text-lg font-bold">
+          풀이 시간
+        </label>
+        <TimeSelect id="seconds" value={seconds} onChange={setSeconds} />
+        <span className="text-base text-ink-soft">시간이 끝나면 저절로 마감됩니다.</span>
+      </div>
+      <div className="mt-5 flex flex-wrap gap-3">
         <button type="submit" disabled={!ready || busy} className={`${PRIMARY} flex-1 basis-44`}>
           {busy ? '저장하는 중' : question ? '고친 내용 저장' : '목록에 저장'}
         </button>
@@ -212,6 +243,7 @@ export function QuestionForm({
             {question ? '취소' : '닫기'}
           </button>
         )}
+        {extra}
       </div>
       {error && (
         <p role="alert" className="mt-3 text-lg font-semibold text-danger">
@@ -220,5 +252,13 @@ export function QuestionForm({
       )}
       </fieldset>
     </form>
+  );
+
+  if (!preview) return form;
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_clamp(16rem,22vw,21rem)] items-start gap-6">
+      {form}
+      <PhonePreview draft={draft} />
+    </div>
   );
 }

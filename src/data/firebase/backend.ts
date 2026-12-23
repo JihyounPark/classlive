@@ -31,17 +31,21 @@ import {
 } from 'firebase/firestore';
 import {
   AnswerClosedError,
+  answersId,
+  isRoomCode,
   SignInError,
   type QuizBackend,
   type QuestionDraft,
   type RoomState,
   type SavedQuestion,
+  type Timer,
   type Unsubscribe,
 } from '../types';
+import { createClock, startTimer } from '../clock';
 import { throttle } from '../throttle';
 import { studentDb, teacherClient, USE_EMULATOR } from './client';
 import { createRetry } from './connection';
-import { PRESENT, parseAnswer, parseHidden, parseLibrary, parseQuestion, parseRoom } from './parse';
+import { LOBBY, PRESENT, parseAnswer, parseHidden, parseLibrary, parseQuestion, parseRoom } from './parse';
 import { studentId } from './student-id';
 
 const CODE_ATTEMPTS = 20;
@@ -49,11 +53,34 @@ const CODE_ATTEMPTS = 20;
 const BATCH_SIZE = 400;
 /** 답이 한꺼번에 들어와도 화면은 1초에 두 번까지만 다시 그린다. */
 const ANSWER_INTERVAL = 500;
+/** 이보다 전에 들어온 학생은 지난 수업에 온 것으로 본다. */
+const JOINED_WITHIN = 12 * 60 * 60 * 1000;
 
 const roomRef = (db: Firestore, code: string) => doc(db, 'rooms', code);
 const questionsRef = (db: Firestore, code: string) => collection(db, 'rooms', code, 'questions');
 const answersRef = (db: Firestore, code: string, questionId: string) =>
   collection(db, 'rooms', code, 'questions', questionId, 'answers');
+
+/** 새로고침해도 알아낸 시계 차이를 이어 쓴다. */
+function roomClock(code: string) {
+  const key = `classlive:clock:${code}`;
+  let saved: string | null = null;
+  try {
+    saved = sessionStorage.getItem(key);
+  } catch {
+    // 저장이 막힌 브라우저에서는 새로 어림한다.
+  }
+  return createClock(saved === null ? null : Number(saved), (shift) => {
+    try {
+      sessionStorage.setItem(key, String(shift));
+    } catch {
+      // 위와 같다.
+    }
+  });
+}
+
+/** 시계가 다른 기기가 남은 시간을 맞출 수 있게 쓴 시각을 함께 적는다. */
+const timerFields = (timer: Timer | null) => timer && { ...timer, at: Date.now() };
 
 const errorCode = (error: unknown) => (error instanceof FirebaseError ? error.code : '');
 
@@ -64,6 +91,9 @@ function subscribeRoom(
   allowed: (data: DocumentData) => boolean = () => true,
 ): Unsubscribe {
   const retry = createRetry(db);
+  const clock = roomClock(code);
+  /** 바로 앞까지 연결되어 있었다. 그러면 지금 온 내용은 방금 쓴 것이다. */
+  let following = false;
   const stop = onSnapshot(
     roomRef(db, code),
     // 내용이 그대로여도 연결이 끊기고 이어진 것을 알기 위해 받는다. 읽기 횟수는 늘지 않는다.
@@ -72,7 +102,12 @@ function subscribeRoom(
       const data = snapshot.data();
       const stale = snapshot.metadata.fromCache;
       retry(stale);
-      if (data && allowed(data)) onChange({ status: 'ready', room: parseRoom(code, data), stale });
+      const justArrived = following && !stale;
+      following = !stale;
+      if (data && allowed(data)) {
+        const room = parseRoom(code, data, (writtenAt) => clock(writtenAt, justArrived));
+        onChange({ status: 'ready', room, stale });
+      }
       // 서버에 닿지 못해 비어 있는 것과 정말 없는 방을 구분한다.
       else if (!data && stale) onChange({ status: 'offline' });
       else onChange({ status: 'missing' });
@@ -105,8 +140,8 @@ function settled(ref: DocumentReference): Promise<void> {
   });
 }
 
-const isCode = (code: string) => /^\d{4}$/.test(code);
-const randomCode = () => String(1000 + Math.floor(Math.random() * 9000));
+/** 다음 번호를 짐작할 수 없게 암호용 난수로 뽑는다. */
+const randomCode = () => String(100_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000));
 
 /** 문서를 여러 묶음으로 나눠 차례로 처리한다. */
 async function inBatches(
@@ -135,17 +170,19 @@ async function deleteAnswers(db: Firestore, code: string, questionId: string) {
 async function deleteAllAnswers(db: Firestore, code: string) {
   await updateDoc(roomRef(db, code), { live: null });
   const questions = await getDocsFromServer(questionsRef(db, code));
-  for (const question of questions.docs) await deleteAnswers(db, code, question.id);
+  const places = [LOBBY.questionId, ...questions.docs.map((question) => question.id)];
+  for (const place of places) await deleteAnswers(db, code, place);
   return questions.docs.map((question) => question.ref);
 }
 
 /** 저장할 항목만 고른다. */
-const draftFields = ({ type, text, options, answer, samples }: QuestionDraft) => ({
+const draftFields = ({ type, text, options, answer, samples, seconds }: QuestionDraft) => ({
   type,
   text,
   options,
   answer,
   samples,
+  seconds,
 });
 
 const sameAnswers = (a: QuestionDraft, b: QuestionDraft) =>
@@ -199,7 +236,7 @@ function putQuestions(batch: WriteBatch, db: Firestore, code: string, drafts: Qu
 export function createFirebaseBackend(): QuizBackend {
   return {
     watchRoom(code, onChange) {
-      if (!isCode(code)) {
+      if (!isRoomCode(code)) {
         onChange({ status: 'missing' });
         return () => {};
       }
@@ -218,6 +255,11 @@ export function createFirebaseBackend(): QuizBackend {
         },
         () => onChange(null),
       );
+    },
+
+    async markJoined(code) {
+      const ref = doc(answersRef(studentDb(), code, LOBBY.questionId), studentId(code));
+      await setDoc(ref, { value: PRESENT, at: serverTimestamp() });
     },
 
     async markPresent(code, questionId) {
@@ -348,14 +390,14 @@ export function createFirebaseBackend(): QuizBackend {
       await setDoc(doc(library, roomEntryId(code)), roomEntry(code, parseRoom(code, room).title));
     },
 
-    async createRoom(title, questions) {
+    async createRoom(title, questions, settings) {
       const { db, uid: ownerUid, library } = await openLibrary();
       for (let i = 0; i < CODE_ATTEMPTS; i++) {
         const code = randomCode();
         const ref = roomRef(db, code);
         const created = await runTransaction(db, async (transaction) => {
           if ((await transaction.get(ref)).exists()) return false;
-          transaction.set(ref, { ownerUid, title, live: null });
+          transaction.set(ref, { ownerUid, title, settings, entry: 'open', live: LOBBY });
           return true;
         });
         if (!created) continue;
@@ -375,13 +417,49 @@ export function createFirebaseBackend(): QuizBackend {
       throw new Error('no free room code');
     },
 
+    async saveSettings(code, settings) {
+      await updateDoc(roomRef(teacherClient().db, code), { settings });
+    },
+
+    async setEntry(code, entry) {
+      // 끝낸 방은 진행 중인 문제가 없어 보안 규칙도 새 답을 거부한다.
+      await updateDoc(roomRef(teacherClient().db, code), {
+        entry,
+        ...(entry === 'ended' && { live: null }),
+      });
+    },
+
+    async openLobby(code) {
+      const { db } = teacherClient();
+      const ref = roomRef(db, code);
+      // 그 사이 다른 기기에서 시작한 문제를 내리지 않는다.
+      await runTransaction(db, async (transaction) => {
+        const room = (await transaction.get(ref)).data();
+        if (room?.live === null && room.entry !== 'ended') transaction.update(ref, { live: LOBBY });
+      });
+    },
+
     watchOwnRoom(code, onChange) {
-      if (!isCode(code)) {
+      if (!isRoomCode(code)) {
         onChange({ status: 'missing' });
         return () => {};
       }
       const uid = teacherUid();
       return subscribeRoom(teacherClient().db, code, onChange, (data) => data.ownerUid === uid);
+    },
+
+    watchJoined(code, onChange, onError) {
+      const counts = throttle(onChange, ANSWER_INTERVAL);
+      const since = new Date(Date.now() - JOINED_WITHIN);
+      const stop = onSnapshot(
+        query(answersRef(teacherClient().db, code, LOBBY.questionId), where('at', '>', since)),
+        (snapshot) => counts.push(snapshot.size),
+        onError,
+      );
+      return () => {
+        counts.cancel();
+        stop();
+      };
     },
 
     watchAnswers(code, questionId, onChange, onError) {
@@ -438,7 +516,7 @@ export function createFirebaseBackend(): QuizBackend {
       const ref = doc(questionsRef(teacherClient().db, code));
       const order = Date.now();
       await setDoc(ref, { order, ...draftFields(draft) });
-      return { id: ref.id, order, ...draftFields(draft), asked: false };
+      return { id: ref.id, order, ...draftFields(draft), asked: false, revoted: false };
     },
 
     async addQuestions(code, drafts) {
@@ -456,14 +534,26 @@ export function createFirebaseBackend(): QuizBackend {
         return;
       }
       await deleteAnswers(db, code, question.id);
-      await updateDoc(ref, { ...draftFields(draft), hidden: [], askedAt: deleteField() });
+      await deleteAnswers(db, code, answersId(question.id, 2));
+      const batch = writeBatch(db);
+      batch.update(ref, {
+        ...draftFields(draft),
+        hidden: [],
+        askedAt: deleteField(),
+        revotedAt: deleteField(),
+      });
+      batch.delete(doc(questionsRef(db, code), answersId(question.id, 2)));
+      await batch.commit();
     },
 
     async deleteQuestion(code, questionId) {
       const { db } = teacherClient();
       // 문서를 지워도 그 아래 답은 남으므로 답부터 지운다.
-      await deleteAnswers(db, code, questionId);
-      await deleteDoc(doc(questionsRef(db, code), questionId));
+      const ids = [questionId, answersId(questionId, 2)];
+      for (const id of ids) await deleteAnswers(db, code, id);
+      const batch = writeBatch(db);
+      for (const id of ids) batch.delete(doc(questionsRef(db, code), id));
+      await batch.commit();
     },
 
     async swapQuestions(code, a, b) {
@@ -474,27 +564,62 @@ export function createFirebaseBackend(): QuizBackend {
       await batch.commit();
     },
 
-    async startQuestion(code, { id, type, text, options }, showResult) {
+    async startQuestion(code, { id, type, text, options, seconds }, { showResult, once, round = 1 }) {
       const { db } = teacherClient();
       const batch = writeBatch(db);
-      batch.update(doc(questionsRef(db, code), id), { askedAt: Date.now() });
+      const now = Date.now();
+      batch.update(doc(questionsRef(db, code), id), {
+        askedAt: now,
+        ...(round === 2 && { revotedAt: now }),
+      });
+      const questionId = answersId(id, round);
+      // 숨긴 단어를 적고, 답을 지울 때 빠뜨리지 않으려면 문서가 있어야 한다. 문제의 형식이 아니라 목록에는 없다.
+      if (round === 2) {
+        batch.set(doc(questionsRef(db, code), questionId), { kind: 'revote' }, { merge: true });
+      }
       batch.update(roomRef(db, code), {
         // 정답은 선생님이 공개할 때만 넣는다. 방 문서는 학생이 읽기 때문이다.
-        live: { questionId: id, type, text, options, open: true, showResult, review: false, answer: null },
+        live: {
+          questionId,
+          type,
+          text,
+          options,
+          open: true,
+          showResult,
+          review: false,
+          answer: null,
+          once,
+          shown: 'both',
+          qr: false,
+          timer: timerFields(startTimer(seconds)),
+        },
       });
       await batch.commit();
     },
 
-    async reviewQuestion(code, { id, type, text, options }) {
+    async reviewQuestion(code, { id, type, text, options, revoted }) {
       await updateDoc(roomRef(teacherClient().db, code), {
-        live: { questionId: id, type, text, options, open: false, showResult: true, review: true, answer: null },
+        live: {
+          questionId: answersId(id, revoted ? 2 : 1),
+          type,
+          text,
+          options,
+          open: false,
+          showResult: true,
+          review: true,
+          answer: null,
+          once: false,
+          shown: 'both',
+          qr: false,
+          timer: null,
+        },
       });
     },
 
     async countAnswers(code, questionId) {
       const { db } = teacherClient();
       const ids = questionId
-        ? [questionId]
+        ? [questionId, answersId(questionId, 2)]
         : (await getDocsFromServer(questionsRef(db, code))).docs.map((question) => question.id);
       const counts = await Promise.all(
         ids.map(async (id) => {
@@ -510,12 +635,16 @@ export function createFirebaseBackend(): QuizBackend {
       const questions = await deleteAllAnswers(db, code);
       // 숨긴 단어에도 학생이 쓴 글자가 있으므로 함께 지운다.
       await inBatches(db, questions, (batch, ref) =>
-        batch.update(ref, { hidden: [], askedAt: deleteField() }),
+        batch.update(ref, { hidden: [], askedAt: deleteField(), revotedAt: deleteField() }),
       );
+      // 들어와 있는 학생이 입장 표시를 다시 남기게 한다.
+      await updateDoc(roomRef(db, code), { clearedAt: Date.now() });
     },
 
     async deleteRoom(code) {
       const { db, library } = await openLibrary();
+      // 지우는 동안 들어온 학생의 표시가 남지 않게 입장부터 막는다.
+      await updateDoc(roomRef(db, code), { live: null, entry: 'ended' });
       const questions = await deleteAllAnswers(db, code);
       await inBatches(db, questions, (batch, ref) => batch.delete(ref));
       const batch = writeBatch(db);
@@ -525,7 +654,8 @@ export function createFirebaseBackend(): QuizBackend {
     },
 
     async updateLive(code, change) {
-      const fields = Object.entries(change).map(([key, value]) => [`live.${key}`, value]);
+      const saved = change.timer === undefined ? change : { ...change, timer: timerFields(change.timer) };
+      const fields = Object.entries(saved).map(([key, value]) => [`live.${key}`, value]);
       await updateDoc(roomRef(teacherClient().db, code), Object.fromEntries(fields));
     },
 
