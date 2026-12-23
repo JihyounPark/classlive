@@ -24,8 +24,8 @@ export function QuestionHeader({
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-0 border-b sm:gap-y-3 border-line bg-surface px-[clamp(1.25rem,4vw,4rem)] py-2 sm:py-4">
       <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-4">
-        {/* 좁은 휴대폰에서는 한 줄에 담아 통계 자리를 남긴다. */}
-        {brand && <span className="max-[439px]:hidden">{brand}</span>}
+        {/* 좁은 휴대폰에서는 아이콘만 남기거나 빼서 한 줄에 담아 통계 자리를 남긴다. */}
+        {brand && <span className="max-[391px]:hidden">{brand}</span>}
         <span className="hidden text-2xl font-semibold sm:inline">방 번호</span>
         <RoomCode code={code} size="small" />
         <button

@@ -59,7 +59,7 @@ export function Stage({
         open={live.open}
         answered={values.length}
         present={present}
-        brand={<Brand />}
+        brand={<Brand compact />}
       >
         <ClassroomButton
           room={room}
