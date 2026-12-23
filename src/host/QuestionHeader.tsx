@@ -22,21 +22,21 @@ export function QuestionHeader({
 }) {
   const [showQr, setShowQr] = useState(false);
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-line bg-surface px-[clamp(1.25rem,4vw,4rem)] py-4">
+    <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-0 border-b sm:gap-y-3 border-line bg-surface px-[clamp(1.25rem,4vw,4rem)] py-2 sm:py-4">
       <div className="flex flex-wrap items-center gap-x-4">
         {brand}
-        <span className="text-2xl font-semibold">방 번호</span>
+        <span className="hidden text-2xl font-semibold sm:inline">방 번호</span>
         <RoomCode code={code} size="small" />
         <button
           type="button"
-          className="min-h-12 text-xl font-semibold text-accent-deep underline underline-offset-4"
+          className="min-h-12 text-lg font-semibold text-accent-deep sm:text-xl underline underline-offset-4"
           onClick={() => setShowQr(true)}
         >
           QR 보기
         </button>
         {children}
       </div>
-      <div className="flex flex-wrap items-center gap-x-8 text-2xl font-semibold">
+      <div className="flex flex-wrap items-center gap-x-6 text-xl font-semibold sm:gap-x-8 sm:text-2xl">
         <span className={open ? 'text-open' : 'text-ink-soft'}>
           <span
             aria-hidden
@@ -46,7 +46,7 @@ export function QuestionHeader({
         </span>
         <span className="whitespace-nowrap tabular-nums">
           응답{' '}
-          <strong data-testid="answer-count" className="text-4xl">
+          <strong data-testid="answer-count" className="text-3xl sm:text-4xl">
             {answered}
           </strong>
           {' / '}

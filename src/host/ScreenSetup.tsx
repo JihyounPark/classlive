@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import type { Room } from '../data';
 import { SECONDARY } from './buttons';
+import { ClassroomButton } from './ClassroomButton';
 import { Dialog } from './Dialog';
-import { openClassroom } from './open-classroom';
 import { useScreenStats } from './useScreenStats';
 import { ViewSwitch } from './ViewSwitch';
 
@@ -13,13 +14,13 @@ const LINK =
   'min-h-12 text-lg font-semibold text-accent-deep underline underline-offset-4';
 
 /** 문제를 시작하기 전에 강의실 화면을 준비한다. */
-export function ScreenSetup({ code }: { code: string }) {
+export function ScreenSetup({ room, practice = false }: { room: Room; practice?: boolean }) {
   const [stats, setStats] = useScreenStats();
   const [help, setHelp] = useState(false);
   return (
     <div className="flex flex-col items-center gap-1">
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-        <span className="text-lg font-semibold">강의실 화면</span>
+        <span className="text-lg font-semibold">강의실 화면에는</span>
         <ViewSwitch
           label="강의실 화면에 보일 것"
           options={MODES}
@@ -28,9 +29,9 @@ export function ScreenSetup({ code }: { code: string }) {
         />
       </div>
       <div className="flex flex-wrap justify-center gap-x-6">
-        <button type="button" className={LINK} onClick={() => openClassroom(code)}>
+        <ClassroomButton room={room} live={null} practice={practice} className={LINK}>
           강의실 화면 열기
-        </button>
+        </ClassroomButton>
         <button type="button" className={LINK} onClick={() => setHelp(true)}>
           화면 나누는 방법
         </button>
@@ -53,7 +54,7 @@ export function ScreenSetup({ code }: { code: string }) {
             </ol>
             <h3 className="mt-5 text-xl font-bold">프로젝터에 노트북과 똑같은 화면만 나올 때</h3>
             <ol className="mt-2 list-decimal space-y-1 pl-6">
-              <li>컴퓨터에는 강의실 화면만 띄웁니다.</li>
+              <li>컴퓨터에서 이 방을 열고 “강의실 화면 열기”로 뜬 창만 보여 줍니다.</li>
               <li>휴대폰에서 같은 구글 계정으로 로그인해 이 방을 열고, 휴대폰으로 진행합니다.</li>
             </ol>
             <div className="mt-6 flex justify-end">

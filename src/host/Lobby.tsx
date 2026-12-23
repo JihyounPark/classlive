@@ -49,7 +49,7 @@ export function Lobby({ room }: { room: Room }) {
             </Link>
           </div>
         )}
-        <ScreenSetup code={room.code} />
+        <ScreenSetup room={room} />
         {!!questions?.length && (
           <Link
             to={`/host/${room.code}/practice`}
