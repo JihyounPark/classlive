@@ -50,9 +50,9 @@ export function QuestionBoard({
   }
 
   return (
-    <section className="flex flex-1 flex-col px-[clamp(1.25rem,4vw,4rem)] py-[clamp(1.5rem,4vh,3rem)]">
-      <div className="mb-8 flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
-        <h1 className="min-w-0 flex-1 basis-80 text-3xl leading-tight sm:text-[clamp(2.5rem,4vw,4.5rem)] font-bold text-balance">
+    <section className="flex flex-1 flex-col px-[clamp(1.25rem,4vw,4rem)] py-4 sm:py-[clamp(1.5rem,4vh,3rem)]">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 sm:mb-8 sm:gap-x-8">
+        <h1 className="min-w-0 flex-1 basis-52 text-2xl leading-tight sm:basis-80 sm:text-[clamp(2.5rem,4vw,4.5rem)] font-bold text-balance">
           {live.text}
         </h1>
         {showResult && live.type === 'choice' && (

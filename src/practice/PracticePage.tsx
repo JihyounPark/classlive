@@ -89,6 +89,7 @@ function Running({
         key={live.questionId}
         room={room}
         live={live}
+        practice
         note={
           <div className="text-base leading-7">
             <p className="font-bold">연습 중 · 가상 학생 {joined}명</p>
@@ -104,15 +105,16 @@ function Running({
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-5 px-6 text-center">
       <h1 className="text-3xl font-bold">
-        {next ? '가상 학생과 연습하기' : '모든 문제를 연습했습니다'}
+        {next ? (index === 0 ? '아직 투표 전입니다' : '다음 문제를 연습할 차례입니다') : '모든 문제를 연습했습니다'}
       </h1>
-      <p className="text-6xl font-bold tabular-nums">
-        <span data-testid="joined">{joined}</span>
-        <span className="text-3xl text-ink-soft"> / {STUDENTS}명</span>
+      <p className="text-2xl font-semibold text-ink-soft tabular-nums">
+        가상 학생 {STUDENTS}명 중 <span data-testid="joined">{joined}</span>명 입장
       </p>
-      <p className="max-w-xl text-lg text-ink-soft">
-        문제를 시작하면 평균 5초 안팎으로 저마다 답합니다. 실제 방에는 아무것도 저장되지 않습니다.
-      </p>
+      {next && (
+        <p className="max-w-xl text-xl font-semibold">
+          아래 버튼을 누르면 학생들이 투표하고, 이 화면에 실시간 통계가 나타납니다.
+        </p>
+      )}
       <div className="flex flex-wrap justify-center gap-3">
         {next && (
           <button
@@ -123,11 +125,14 @@ function Running({
             {index + 1}번 문제 시작
           </button>
         )}
-        <button type="button" className={next ? SECONDARY : PRIMARY} onClick={onRestart}>
-          처음부터 다시
-        </button>
+        {index !== 0 && (
+          <button type="button" className={next ? SECONDARY : PRIMARY} onClick={onRestart}>
+            처음부터 다시
+          </button>
+        )}
       </div>
-      <ScreenSetup code={code} />
+      <ScreenSetup room={room} practice />
+      <p className="text-base text-ink-soft">연습한 내용은 실제 방에 저장되지 않습니다.</p>
       <p className="flex min-h-12 items-center text-lg">{leave}</p>
     </main>
   );

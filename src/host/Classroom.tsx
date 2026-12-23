@@ -12,14 +12,28 @@ import { QuestionHeader } from './QuestionHeader';
  */
 export function Classroom({ room }: { room: Room }) {
   const mirror = usePracticeMirror(room.code);
-  if (room.live) return <Asking key={room.live.questionId} room={room} live={room.live} />;
+  if (room.live) return <ClassroomView room={room} live={room.live} />;
   if (mirror?.live) {
     return (
       <RoomBackendContext value={mirror.backend}>
-        <Asking key={mirror.live.questionId} room={room} live={mirror.live} practice />
+        <ClassroomView room={room} live={mirror.live} practice />
       </RoomBackendContext>
     );
   }
+  return <ClassroomView room={room} live={null} />;
+}
+
+/** 진행 중이면 문제를, 아니면 들어오는 방법을 보인다. */
+export function ClassroomView({
+  room,
+  live,
+  practice = false,
+}: {
+  room: Room;
+  live: LiveQuestion | null;
+  practice?: boolean;
+}) {
+  if (live) return <Asking key={live.questionId} room={room} live={live} practice={practice} />;
   return (
     <main className="flex min-h-dvh flex-col px-[clamp(1.25rem,4vw,4rem)] py-6">
       <div className="flex min-h-12 items-center justify-between gap-6">
@@ -34,11 +48,11 @@ export function Classroom({ room }: { room: Room }) {
 function Asking({
   room,
   live,
-  practice = false,
+  practice,
 }: {
   room: Room;
   live: LiveQuestion;
-  practice?: boolean;
+  practice: boolean;
 }) {
   const { values, present, failed } = useAnswers(room.code, live.questionId);
   return (

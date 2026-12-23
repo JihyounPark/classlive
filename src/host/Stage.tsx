@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import type { LiveQuestion, Room } from '../data';
 import { useAnswers, useQuestions, useRoomBackend } from '../data/hooks';
 import { Brand } from './Brand';
 import { PRIMARY, SECONDARY } from './buttons';
-import { openClassroom } from './open-classroom';
+import { ClassroomButton } from './ClassroomButton';
 import { QuestionBoard } from './QuestionBoard';
 import { QuestionHeader } from './QuestionHeader';
 import { readScreenStats } from './useScreenStats';
@@ -13,16 +13,21 @@ import { useAction } from './useAction';
 export function Stage({
   room,
   live,
+  practice = false,
   note,
 }: {
   room: Room;
   live: LiveQuestion;
+  practice?: boolean;
   /** 버튼 옆 빈자리에 보일 안내. 화면 높이를 바꾸지 않게 두 줄까지만 쓴다. */
   note?: ReactNode;
 }) {
   const backend = useRoomBackend();
   const { values, present, failed } = useAnswers(room.code, live.questionId);
   const { busy, error, run } = useAction();
+  // 아래쪽 버튼으로 시작했어도 문제와 통계가 있는 맨 위부터 보인다.
+  // 새 브라우저의 scrollTo는 Promise를 돌려주므로, 정리 함수로 넘어가지 않게 값을 버린다.
+  useEffect(() => void scrollTo(0, 0), []);
   const { questions } = useQuestions(room.code);
   // 지금 문제 뒤에서 아직 내지 않은 첫 문제
   const at = questions?.findIndex((question) => question.id === live.questionId) ?? -1;
@@ -42,17 +47,18 @@ export function Stage({
         present={present}
         brand={<Brand />}
       >
-        <button
-          type="button"
-          className="min-h-12 text-xl font-semibold text-accent-deep underline underline-offset-4"
-          onClick={() => openClassroom(room.code)}
+        <ClassroomButton
+          room={room}
+          live={live}
+          practice={practice}
+          className="min-h-12 text-lg font-semibold text-accent-deep underline underline-offset-4 sm:text-xl"
         >
           강의실 화면
-        </button>
+        </ClassroomButton>
       </QuestionHeader>
       <QuestionBoard code={room.code} live={live} values={values} showResult readOnly={false} />
 
-      <footer className="border-t border-line bg-surface px-[clamp(1.25rem,4vw,4rem)] py-4">
+      <footer className="border-t border-line bg-surface px-[clamp(1.25rem,4vw,4rem)] py-3 sm:py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {note}
           <p role="alert" className="text-xl font-semibold text-danger empty:hidden">

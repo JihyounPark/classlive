@@ -690,3 +690,36 @@ test('가상 학생 50명으로 연습해도 실제 방에는 남지 않는다',
   await host.getByRole('button', { name: '답 전체 삭제' }).click();
   await expect(host.getByRole('dialog')).toContainText('답 0개');
 });
+
+test('휴대폰에서도 투표가 시작되면 통계가 바로 보인다', async ({ browser }) => {
+  // 펼친 폴드처럼 폭에 비해 높이가 낮은 화면. 손가락으로 쓰는 기기는 창을 나눌 수 없다.
+  const context = await browser.newContext({
+    viewport: { width: 480, height: 554 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  await openRoom(page);
+  await openEditor(page);
+  await save(page, '얼마나 이해했나요?', OPTIONS);
+  await page.getByRole('link', { name: '입장 화면' }).click();
+  await page.getByRole('link', { name: '가상 학생 50명으로 연습하기' }).click();
+  await expect(page.getByText('아직 투표 전입니다')).toBeVisible();
+  await expect(page.getByRole('button', { name: '처음부터 다시' })).toHaveCount(0);
+  await page.getByRole('button', { name: '1번 문제 시작' }).click();
+  await expect(page.getByTestId('answer-count')).not.toHaveText('0');
+  await expect(page.getByText('%')).toHaveCount(4);
+  // 밀어 내리지 않아도 네 보기의 통계가 모두 보인다.
+  for (let i = 0; i < 4; i++) await expect(page.getByText('%').nth(i)).toBeInViewport({ ratio: 1 });
+  await expectNoSideScroll(page);
+
+  // 강의실 화면은 새 탭이 아니라 이 자리에서 미리 보고 돌아온다.
+  await page.getByRole('button', { name: '강의실 화면' }).click();
+  const preview = page.getByRole('dialog', { name: '강의실 화면 미리 보기' });
+  await expect(preview.getByRole('heading', { name: '얼마나 이해했나요?' })).toBeVisible();
+  await expect(preview.getByText('%')).toHaveCount(0);
+  expect(context.pages()).toHaveLength(1);
+  await preview.getByRole('button', { name: '교수 화면으로' }).click();
+  await expect(preview).toHaveCount(0);
+  await expect(page.getByTestId('answer-count')).toHaveText('50', { timeout: 15_000 });
+});
