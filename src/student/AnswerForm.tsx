@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AnswerClosedError, backend, type AnswerValue, type LiveQuestion, type Room } from '../data';
 import { useMyAnswer } from '../data/hooks';
+import { AppName } from '../ui/AppName';
 import { CorrectBadge } from '../ui/CorrectBadge';
 import { useLasting } from '../ui/useLasting';
 
@@ -166,11 +167,12 @@ export function AnswerForm({
   return (
     <main className="mx-auto min-h-dvh max-w-md">
       <form onSubmit={(event) => void submit(event)} className="flex min-h-dvh flex-col">
-      <div className="flex-1 px-5 pt-6 pb-8">
-        <p className="text-base font-semibold text-ink-soft">
+      <div className="flex-1 px-5 pt-5 pb-8">
+        <AppName />
+        <p className="mt-4 text-base font-semibold text-ink-soft">
           {room.title} · {room.code}번 방
         </p>
-        <h1 className="mt-3 text-[1.75rem] leading-snug font-bold">{live.text}</h1>
+        <h1 className="mt-2 text-[1.75rem] leading-snug font-bold">{live.text}</h1>
 
         {input()}
         <p className="mt-6 text-sm text-ink-soft">참여 표시와 낸 답은 선생님이 삭제할 때까지 보관됩니다.</p>

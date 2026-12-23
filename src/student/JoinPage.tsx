@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { AppName } from '../ui/AppName';
 
 export function JoinPage() {
   const [code, setCode] = useState('');
@@ -13,7 +14,7 @@ export function JoinPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-8">
-      <p className="text-lg font-bold">클래스라이브</p>
+      <AppName />
 
       <form onSubmit={join} className="my-auto py-10">
         <label htmlFor="code" className="block text-3xl font-bold">

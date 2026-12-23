@@ -7,6 +7,12 @@ test('첫 화면과 선생님 로그인 화면이 열린다', async ({ page }) =
   await expect(page.getByLabel('방 번호를 입력하세요')).toBeVisible();
   await page.getByRole('link', { name: '선생님 화면 열기' }).click();
   await expect(page.getByRole('button', { name: '구글로 로그인' })).toBeVisible();
+  // 잘못 들어온 학생은 바로 방 번호를 넣는 화면으로 돌아간다.
+  await page.getByRole('link', { name: '학생 화면으로 가기' }).click();
+  await expect(page.getByLabel('방 번호를 입력하세요')).toBeVisible();
+  // 방 번호가 있는 선생님 주소로 들어왔으면 그 방으로 간다.
+  await page.goto('#/host/1234');
+  await expect(page.getByRole('link', { name: '학생 화면으로 가기' })).toHaveAttribute('href', '#/r/1234');
 });
 
 test('실제 Firebase 설정이 들어 있고 시험용 연결은 없다', () => {
