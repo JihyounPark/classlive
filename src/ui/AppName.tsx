@@ -2,7 +2,7 @@
 export function AppName({ compact = false }: { compact?: boolean }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-2 text-lg font-bold">
-      <img src="./favicon.svg" alt="" width={28} height={28} className="size-[1.55em] shrink-0" />
+      <img src="./app-icon.svg" alt="" width={28} height={28} className="size-[1.55em] shrink-0" />
       <span className={compact ? 'max-[559px]:sr-only' : undefined}>클래스라이브</span>
     </span>
   );
