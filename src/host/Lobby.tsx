@@ -8,6 +8,9 @@ import { ScreenSetup } from './ScreenSetup';
 import { readScreenStats } from './useScreenStats';
 import { useAction } from './useAction';
 
+const LINK =
+  'flex min-h-12 items-center text-lg font-semibold text-accent-deep underline underline-offset-4';
+
 /** 학생들이 입장하는 동안의 교수 화면. 그대로 공유해도 되게 아직 내지 않은 문제는 보여 주지 않는다. */
 export function Lobby({ room }: { room: Room }) {
   const { questions, failed } = useQuestions(room.code);
@@ -51,12 +54,16 @@ export function Lobby({ room }: { room: Room }) {
         )}
         <ScreenSetup room={room} />
         {!!questions?.length && (
-          <Link
-            to={`/host/${room.code}/practice`}
-            className="flex min-h-12 items-center text-lg font-semibold text-accent-deep underline underline-offset-4"
-          >
-            가상 학생 50명으로 연습하기
-          </Link>
+          <div className="flex flex-wrap justify-center gap-x-6">
+            {questions.some((question) => question.asked) && (
+              <Link to={`/host/${room.code}/results`} className={LINK}>
+                낸 문제 결과 모아 보기
+              </Link>
+            )}
+            <Link to={`/host/${room.code}/practice`} className={LINK}>
+              가상 학생 50명으로 연습하기
+            </Link>
+          </div>
         )}
         <p role="alert" className="text-lg font-semibold text-danger">
           {problem}

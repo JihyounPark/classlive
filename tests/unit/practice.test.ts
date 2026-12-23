@@ -71,3 +71,24 @@ test('50명이 들어와 답하고, 마감하면 멈췄다가 다시 받으면 �
   expect(count).toBe(50);
   simulation.stop();
 });
+
+test('다음 문제로 넘어가도 앞 문제의 답이 남아 결과를 모아 볼 수 있다', async () => {
+  const [one, two] = [question({ id: 'one' }), question({ id: 'two' })];
+  const simulation = createSimulation({ code: '1234', title: '수업', live: null }, [one, two]);
+  const counts: Record<string, number> = {};
+  for (const { id } of [one, two]) {
+    simulation.watchAnswers('1234', id, ({ values }) => (counts[id] = values.length), () => {});
+  }
+  await simulation.startQuestion('1234', one, false);
+  vi.advanceTimersByTime(30_000);
+  await simulation.startQuestion('1234', two, false);
+  expect(counts).toEqual({ one: 50, two: 0 });
+  vi.advanceTimersByTime(30_000);
+  await simulation.endQuestion('1234');
+  let live: unknown;
+  simulation.watchSnapshot((snapshot) => (live = { ...snapshot.live, count: snapshot.values.length }));
+  await simulation.reviewQuestion('1234', one);
+  expect(live).toMatchObject({ questionId: 'one', open: false, showResult: true, review: true, answer: null, count: 50 });
+  expect(counts).toEqual({ one: 50, two: 50 });
+  simulation.stop();
+});

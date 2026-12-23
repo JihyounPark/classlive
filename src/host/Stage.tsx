@@ -18,12 +18,15 @@ export function Stage({
   live,
   practice = false,
   note,
+  onComplete,
 }: {
   room: Room;
   live: LiveQuestion;
   practice?: boolean;
   /** 버튼 옆 빈자리에 보일 안내. 화면 높이를 바꾸지 않게 두 줄까지만 쓴다. */
   note?: ReactNode;
+  /** 마지막 문제까지 끝내면 결과를 모아 보는 화면으로 간다. */
+  onComplete: () => void;
 }) {
   const backend = useRoomBackend();
   const { values, present, failed } = useAnswers(room.code, live.questionId);
@@ -36,8 +39,16 @@ export function Stage({
   const at = questions?.findIndex((question) => question.id === live.questionId) ?? -1;
   const nextIndex = questions?.findIndex((question, i) => i > at && !question.asked) ?? -1;
   const next = questions?.[nextIndex];
+  // 한 문제만 냈으면 모아 볼 것이 없다.
+  const complete = !next && (questions?.filter((question) => question.asked).length ?? 0) > 1;
   const correct = questions?.[at]?.answer ?? null;
   const problem = failed ? '응답을 받지 못하고 있습니다. 화면을 새로고침해 주세요.' : error;
+  const finish = () =>
+    void run(() => {
+      const ending = backend.endQuestion(room.code);
+      if (complete) onComplete();
+      return ending;
+    });
   const change = (next: Partial<Pick<LiveQuestion, 'open' | 'showResult' | 'answer'>>) =>
     void run(() => backend.updateLive(room.code, next));
 
@@ -111,9 +122,9 @@ export function Stage({
                   type="button"
                   className={`${next ? SECONDARY : PRIMARY} ${COMPACT}`}
                   disabled={busy}
-                  onClick={() => void run(() => backend.endQuestion(room.code))}
+                  onClick={finish}
                 >
-                  문제 끝내기
+                  {complete ? '그룹 완료' : '문제 끝내기'}
                 </button>
                 {next && (
                   <button

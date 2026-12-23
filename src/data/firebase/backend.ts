@@ -480,9 +480,15 @@ export function createFirebaseBackend(): QuizBackend {
       batch.update(doc(questionsRef(db, code), id), { askedAt: Date.now() });
       batch.update(roomRef(db, code), {
         // 정답은 선생님이 공개할 때만 넣는다. 방 문서는 학생이 읽기 때문이다.
-        live: { questionId: id, type, text, options, open: true, showResult, answer: null },
+        live: { questionId: id, type, text, options, open: true, showResult, review: false, answer: null },
       });
       await batch.commit();
+    },
+
+    async reviewQuestion(code, { id, type, text, options }) {
+      await updateDoc(roomRef(teacherClient().db, code), {
+        live: { questionId: id, type, text, options, open: false, showResult: true, review: true, answer: null },
+      });
     },
 
     async countAnswers(code, questionId) {

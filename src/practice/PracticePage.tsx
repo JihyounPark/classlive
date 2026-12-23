@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { Room, SavedQuestion } from '../data';
 import { RoomBackendContext, useQuestions } from '../data/hooks';
 import { PRIMARY, SECONDARY } from '../host/buttons';
+import { GroupResults } from '../host/GroupResults';
 import { ScreenSetup } from '../host/ScreenSetup';
 import { Stage } from '../host/Stage';
 import { readScreenStats } from '../host/useScreenStats';
@@ -60,6 +61,7 @@ function Running({
 }) {
   const [room, setRoom] = useState<Room | null>(null);
   const [joined, setJoined] = useState(0);
+  const [results, setResults] = useState(false);
   const { questions } = useQuestions(code);
   useEffect(
     () => simulation.watchOwnRoom(code, (state) => state.status === 'ready' && setRoom(state.room)),
@@ -83,6 +85,11 @@ function Running({
     </Link>
   );
 
+  if (results && (!live || live.review)) {
+    return (
+      <GroupResults room={room} live={live} practice={leave} onLeave={() => setResults(false)} />
+    );
+  }
   if (live) {
     return (
       <Stage
@@ -90,6 +97,7 @@ function Running({
         room={room}
         live={live}
         practice
+        onComplete={() => setResults(true)}
         note={
           <div className="flex flex-wrap gap-x-4 text-base leading-7 sm:block">
             <p className="font-bold">연습 중 · 가상 학생 {joined}명</p>
@@ -123,6 +131,11 @@ function Running({
             onClick={() => void simulation.startQuestion(code, next, readScreenStats())}
           >
             {index + 1}번 문제 시작
+          </button>
+        )}
+        {questions.some((question) => question.asked) && (
+          <button type="button" className={SECONDARY} onClick={() => setResults(true)}>
+            결과 모아 보기
           </button>
         )}
         {index !== 0 && (
