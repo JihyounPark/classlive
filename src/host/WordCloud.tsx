@@ -37,7 +37,14 @@ function place(words: Word[], width: number, height: number, done: (placed: Plac
   attempt();
 }
 
-export function WordCloud({ words, onHide }: { words: Word[]; onHide: (word: Word) => void }) {
+export function WordCloud({
+  words,
+  onHide,
+}: {
+  words: Word[];
+  /** 없으면 보기만 한다. */
+  onHide?: (word: Word) => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [placed, setPlaced] = useState<Placed[] | null>(null);
@@ -74,7 +81,7 @@ export function WordCloud({ words, onHide }: { words: Word[]; onHide: (word: Wor
   const press = (word: Word) => (event: KeyboardEvent) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
-    onHide(word);
+    onHide?.(word);
   };
 
   return (
@@ -93,13 +100,15 @@ export function WordCloud({ words, onHide }: { words: Word[]; onHide: (word: Wor
               animate={{ opacity: 1, x: item.x, y: item.y }}
             >
               <text
-                role="button"
-                tabIndex={0}
-                aria-label={`${item.word.label} ${item.word.count}명, 누르면 숨기기`}
+                {...(onHide && {
+                  role: 'button',
+                  tabIndex: 0,
+                  'aria-label': `${item.word.label} ${item.word.count}명, 누르면 숨기기`,
+                  onClick: () => onHide(item.word),
+                  onKeyDown: press(item.word),
+                })}
                 textAnchor="middle"
-                onClick={() => onHide(item.word)}
-                onKeyDown={press(item.word)}
-                className={`cursor-pointer font-bold hover:opacity-60 ${COLORS[index % COLORS.length]}`}
+                className={`font-bold ${onHide ? 'cursor-pointer hover:opacity-60' : ''} ${COLORS[index % COLORS.length]}`}
                 style={{ fontSize: item.size }}
               >
                 {item.word.label}

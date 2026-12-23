@@ -56,8 +56,8 @@ test('50명이 들어와 답하고, 마감하면 멈췄다가 다시 받으면 �
   let joined = 0;
   let count = 0;
   simulation.watchJoined((value) => (joined = value));
-  await simulation.startQuestion('1234', saved);
-  simulation.watchAnswers('1234', 'q', (values) => (count = values.length), () => {});
+  await simulation.startQuestion('1234', saved, false);
+  simulation.watchAnswers('1234', 'q', ({ values }) => (count = values.length), () => {});
   vi.advanceTimersByTime(5000);
   expect(joined).toBe(50);
   expect(count).toBeGreaterThan(0);

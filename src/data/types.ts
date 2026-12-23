@@ -54,6 +54,7 @@ export interface Library {
 export interface LiveQuestion extends QuestionBody {
   questionId: string;
   open: boolean;
+  /** 강의실 화면에도 통계를 보인다. 교수 화면에는 늘 보인다. */
   showResult: boolean;
   /** 선생님이 정답을 공개한 뒤에만 들어 있다. 그 전에는 null이라 학생이 알 수 없다. */
   answer: number | null;
@@ -63,6 +64,13 @@ export interface Room {
   code: string;
   title: string;
   live: LiveQuestion | null;
+}
+
+/** 한 문제에 모인 답 */
+export interface AnswerState {
+  values: AnswerValue[];
+  /** 이 문제를 휴대폰에 띄운 학생 수. 답한 학생도 센다. */
+  present: number;
 }
 
 export type RoomState =
@@ -102,6 +110,8 @@ export interface QuizBackend {
     questionId: string,
     onChange: (value: AnswerValue | null) => void,
   ): Unsubscribe;
+  /** 이 문제를 보고 있다고 알린다. 이미 답했으면 아무것도 바꾸지 않는다. */
+  markPresent(code: string, questionId: string): Promise<void>;
   /** 저장이 확인된 뒤에 끝난다. 마감됐으면 AnswerClosedError를 던진다. */
   submitAnswer(code: string, questionId: string, value: AnswerValue): Promise<void>;
 
@@ -130,7 +140,7 @@ export interface QuizBackend {
   watchAnswers(
     code: string,
     questionId: string,
-    onChange: (values: AnswerValue[]) => void,
+    onChange: (state: AnswerState) => void,
     onError: () => void,
   ): Unsubscribe;
   /** 화면에서 숨긴 답. 새로고침해도 남는다. */
@@ -158,8 +168,8 @@ export interface QuizBackend {
   deleteQuestion(code: string, questionId: string): Promise<void>;
   /** 두 문제의 순서를 맞바꾼다. */
   swapQuestions(code: string, a: SavedQuestion, b: SavedQuestion): Promise<void>;
-  /** 이 문제의 답을 받기 시작한다. */
-  startQuestion(code: string, question: SavedQuestion): Promise<void>;
+  /** 이 문제의 답을 받기 시작한다. showResult는 강의실 화면에도 통계를 보일지 정한다. */
+  startQuestion(code: string, question: SavedQuestion, showResult: boolean): Promise<void>;
   /** 서버에 있는 답의 수. questionId가 없으면 방 전체를 센다. */
   countAnswers(code: string, questionId?: string): Promise<number>;
   /** 방의 답과 숨긴 단어를 모두 지운다. 문제는 남는다. */

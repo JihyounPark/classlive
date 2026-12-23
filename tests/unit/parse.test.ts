@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { parseAnswer, parseRoom } from '../../src/data/firebase/parse';
+import { PRESENT, parseAnswer, parseRoom } from '../../src/data/firebase/parse';
 
 const live = { questionId: 'q1', type: 'choice', text: '문제', options: ['가', '나'], open: true, showResult: false };
 
@@ -23,4 +23,6 @@ test('답은 숫자와 글자만 읽는다', () => {
   expect(parseAnswer({ value: '봄' })).toBe('봄');
   expect(parseAnswer({ value: { a: 1 } })).toBeNull();
   expect(parseAnswer(undefined)).toBeNull();
+  // 보고 있다는 표시는 답이 아니다.
+  expect(parseAnswer({ value: PRESENT })).toBeNull();
 });

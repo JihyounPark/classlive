@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import {
   backend,
+  type AnswerState,
   type AnswerValue,
   type Library,
   type RoomBackend,
@@ -47,16 +48,18 @@ export function useMyAnswer(code: string, questionId: string) {
   return value;
 }
 
+const NO_ANSWERS: AnswerState = { values: [], present: 0 };
+
 export function useAnswers(code: string, questionId: string) {
   const room = useRoomBackend();
-  const [values, setValues] = useState<AnswerValue[]>([]);
+  const [state, setState] = useState<AnswerState>(NO_ANSWERS);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    setValues([]);
+    setState(NO_ANSWERS);
     setFailed(false);
-    return room.watchAnswers(code, questionId, setValues, () => setFailed(true));
+    return room.watchAnswers(code, questionId, setState, () => setFailed(true));
   }, [room, code, questionId]);
-  return { values, failed };
+  return { ...state, failed };
 }
 
 /** hidden이 null이면 아직 읽는 중 */

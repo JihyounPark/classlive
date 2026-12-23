@@ -95,8 +95,15 @@ export function parseRoom(code: string, data: unknown): Room {
   };
 }
 
+/**
+ * 답 자리에 적는 "문제를 보고 있음" 표시. 보기 번호(0~5)와 점수(1~5)에 없는 수를 쓴다.
+ * 학생은 답 말고는 쓸 수 없는 보안 규칙 안에서 전체 인원을 세는 방법이다.
+ */
+export const PRESENT = 10;
+
 export function parseAnswer(data: unknown): AnswerValue | null {
   const value = isRecord(data) ? data.value : null;
+  if (value === PRESENT) return null;
   return typeof value === 'number' || typeof value === 'string' ? value : null;
 }
 

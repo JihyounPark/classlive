@@ -1,4 +1,4 @@
-import type { AnswerValue, LiveQuestion, Room, RoomBackend, RoomState, SavedQuestion } from '../data';
+import type { AnswerState, AnswerValue, LiveQuestion, Room, RoomBackend, RoomState, SavedQuestion } from '../data';
 import { answerer, normal } from './answers';
 
 export const STUDENTS = 50;
@@ -9,7 +9,7 @@ const ANSWER_DEVIATION_MS = 1500;
 const ANSWER_MIN_MS = 500;
 
 /** 값이 바뀌면 구독한 화면에 알린다. */
-function cell<T>(value: T) {
+export function cell<T>(value: T) {
   const listeners = new Set<(value: T) => void>();
   return {
     get: () => value,
@@ -25,8 +25,15 @@ function cell<T>(value: T) {
   };
 }
 
+/** 다른 창에 그대로 비춰 보일 수 있는 지금 상태 */
+export interface Snapshot extends AnswerState {
+  live: LiveQuestion | null;
+  hidden: string[];
+}
+
 export interface Simulation extends RoomBackend {
   watchJoined(onChange: (count: number) => void): () => void;
+  watchSnapshot(onChange: (snapshot: Snapshot) => void): () => void;
   stop(): void;
 }
 
@@ -46,6 +53,16 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
   const begin = Date.now();
   const joinAt = Array.from({ length: STUDENTS }, () => begin + Math.random() * JOIN_SPREAD_MS);
   const joining = joinAt.map((at) => setTimeout(() => joined.set(joined.get() + 1), at - begin));
+
+  const snapshot = (): Snapshot => {
+    const current = live.get();
+    return {
+      live: current,
+      hidden: (current && hidden.get()[current.questionId]) ?? [],
+      values: [...answers.get().values.values()],
+      present: joined.get(),
+    };
+  };
 
   function cancelAnswers() {
     pending.forEach(clearTimeout);
@@ -69,6 +86,11 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
 
   return {
     watchJoined: joined.watch,
+    watchSnapshot(onChange) {
+      const send = () => onChange(snapshot());
+      const stops = [live.watch(send), answers.watch(send), hidden.watch(send), joined.watch(send)];
+      return () => stops.forEach((stop) => stop());
+    },
     stop() {
       joining.forEach(clearTimeout);
       cancelAnswers();
@@ -76,10 +98,14 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
 
     watchOwnRoom: (_code, onChange: (state: RoomState) => void) =>
       live.watch((value) => onChange({ status: 'ready', room: { ...room, live: value } })),
-    watchAnswers: (_code, questionId, onChange) =>
-      answers.watch((state) =>
-        onChange(state.questionId === questionId ? [...state.values.values()] : []),
-      ),
+    watchAnswers(_code, questionId, onChange) {
+      const send = () => {
+        const { questionId: current, values } = answers.get();
+        onChange({ values: current === questionId ? [...values.values()] : [], present: joined.get() });
+      };
+      const stops = [answers.watch(send), joined.watch(send)];
+      return () => stops.forEach((stop) => stop());
+    },
     watchHiddenWords: (_code, questionId, onChange) =>
       hidden.watch((words) => onChange(words[questionId] ?? [])),
     watchQuestions: (_code, onChange) => questions.watch(onChange),
@@ -91,14 +117,14 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
     async showAllWords(_code, questionId) {
       hidden.set({ ...hidden.get(), [questionId]: [] });
     },
-    async startQuestion(_code, question) {
+    async startQuestion(_code, question, showResult) {
       const { id: questionId, type, text, options } = question;
       answer = answerer(question);
       answers.set({ questionId, values: new Map() });
       questions.set(
         questions.get().map((old) => (old.id === questionId ? { ...old, asked: true } : old)),
       );
-      live.set({ questionId, type, text, options, open: true, showResult: false, answer: null });
+      live.set({ questionId, type, text, options, open: true, showResult, answer: null });
       collect();
     },
     async updateLive(_code, change) {
