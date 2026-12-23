@@ -14,17 +14,17 @@ export function ConfirmDelete({
 }: {
   title: string;
   confirm: string;
-  /** 함께 지워질 답의 수를 서버에서 센다. */
-  count: () => Promise<number>;
+  /** 함께 지워질 답의 수를 서버에서 센다. 답과 상관없는 것을 지울 때는 없다. */
+  count?: () => Promise<number>;
   describe: (answers: number) => string;
   onConfirm: () => Promise<void>;
   onClose: () => void;
 }) {
-  const [answers, setAnswers] = useState<number | 'failed' | null>(null);
+  const [answers, setAnswers] = useState<number | 'failed' | null>(count ? null : 0);
   const { busy, error, run } = useAction();
   useEffect(() => {
     let current = true;
-    count().then(
+    count?.().then(
       (value) => current && setAnswers(value),
       () => current && setAnswers('failed'),
     );

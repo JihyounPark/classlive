@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { backend, type QuestionDraft, type SavedQuestion } from '../data';
+import type { QuestionDraft } from '../data';
 import { FIELD, PRIMARY, SECONDARY } from './buttons';
-import { ConfirmDelete } from './ConfirmDelete';
+import { TYPE_NAMES } from './question-types';
 import { useAction } from './useAction';
 import { ViewSwitch } from './ViewSwitch';
 
 const TYPES = [
-  { value: 'choice', label: '객관식' },
+  { value: 'choice', label: TYPE_NAMES.choice },
   { value: 'scale', label: '척도 1~5' },
-  { value: 'short', label: '주관식' },
+  { value: 'short', label: TYPE_NAMES.short },
 ] as const;
 
 const MIN_OPTIONS = 2;
@@ -16,17 +16,18 @@ const MAX_OPTIONS = 6;
 
 const SCALE_ENDS = ['전혀 아니다', '매우 그렇다'];
 
-/** question이 있으면 고치고, 없으면 새로 만든다. */
+/** question이 있으면 고치고, 없으면 새로 만든다. 새로 만들 때는 저장한 뒤 입력란을 비운다. */
 export function QuestionForm({
-  code,
   question,
-  onDone,
+  onSave,
+  onCancel,
   onStart,
 }: {
-  code: string;
-  question?: SavedQuestion;
-  onDone: (notice: string) => void;
-  onStart: (question: SavedQuestion) => void;
+  question?: QuestionDraft;
+  onSave: (draft: QuestionDraft) => Promise<void>;
+  onCancel?: () => void;
+  /** 저장하고 바로 시작한다. 방 안에서만 쓴다. */
+  onStart?: (draft: QuestionDraft) => Promise<void>;
 }) {
   const [type, setType] = useState<QuestionDraft['type']>(question?.type ?? 'choice');
   const [ends, setEnds] = useState(question?.type === 'scale' ? question.options : SCALE_ENDS);
@@ -35,8 +36,6 @@ export function QuestionForm({
     const saved = question?.type === 'choice' ? question.options : [];
     return [...saved, ...Array<string>(Math.max(0, 4 - saved.length)).fill('')];
   });
-  /** 답이 지워지는 수정이라 확인을 받는 중인 내용 */
-  const [confirming, setConfirming] = useState<QuestionDraft | null>(null);
   const { busy, error, run } = useAction();
 
   // 비워 둔 보기는 빼고 낸다.
@@ -50,34 +49,15 @@ export function QuestionForm({
     setOptions(['', '', '', '']);
   }
 
+  const send = (action: (draft: QuestionDraft) => Promise<void>) =>
+    void run(async () => {
+      await action(draft);
+      if (!question) clear();
+    });
+
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!ready) return;
-    void run(async () => {
-      if (!question) {
-        await backend.addQuestion(code, draft);
-        clear();
-        onDone('저장했습니다. 다음 문제를 이어서 쓸 수 있습니다.');
-        return;
-      }
-      const losesAnswers =
-        draft.type !== question.type ||
-        (draft.type === 'choice' && JSON.stringify(draft.options) !== JSON.stringify(question.options));
-      if (losesAnswers && (await backend.countAnswers(code, question.id)) > 0) {
-        setConfirming(draft);
-        return;
-      }
-      await backend.updateQuestion(code, question, draft);
-      onDone('고쳤습니다.');
-    });
-  }
-
-  function startNow() {
-    void run(async () => {
-      const saved = await backend.addQuestion(code, draft);
-      clear();
-      onStart(saved);
-    });
+    if (ready) send(onSave);
   }
 
   return (
@@ -158,13 +138,19 @@ export function QuestionForm({
         <button type="submit" disabled={!ready || busy} className={`${PRIMARY} flex-1`}>
           {busy ? '저장하는 중' : question ? '고친 내용 저장' : '목록에 저장'}
         </button>
-        {question ? (
-          <button type="button" className={SECONDARY} disabled={busy} onClick={() => onDone('')}>
-            취소
-          </button>
-        ) : (
-          <button type="button" className={SECONDARY} disabled={!ready || busy} onClick={startNow}>
+        {onStart && !question && (
+          <button
+            type="button"
+            className={SECONDARY}
+            disabled={!ready || busy}
+            onClick={() => send(onStart)}
+          >
             저장하고 바로 시작
+          </button>
+        )}
+        {onCancel && (
+          <button type="button" className={SECONDARY} disabled={busy} onClick={onCancel}>
+            {question ? '취소' : '닫기'}
           </button>
         )}
       </div>
@@ -174,21 +160,6 @@ export function QuestionForm({
         </p>
       )}
       </fieldset>
-      {confirming && question && (
-        <ConfirmDelete
-          title="받은 답을 지우고 고칠까요?"
-          confirm="지우고 고치기"
-          count={() => backend.countAnswers(code, question.id)}
-          describe={(answers) =>
-            `유형이나 보기를 바꾸면 이 문제에서 받은 답 ${answers}개가 맞지 않게 되어 지워집니다.`
-          }
-          onConfirm={async () => {
-            await backend.updateQuestion(code, question, confirming);
-            onDone('고쳤습니다.');
-          }}
-          onClose={() => setConfirming(null)}
-        />
-      )}
     </form>
   );
 }

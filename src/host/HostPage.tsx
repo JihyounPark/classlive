@@ -4,17 +4,24 @@ import { useTeacher } from '../data/hooks';
 import { Message } from '../ui/Message';
 import { HostHome } from './HostHome';
 import { HostRoom } from './HostRoom';
+import { LibraryPage } from './LibraryPage';
+import { RoomsPage } from './RoomsPage';
 import { SignIn } from './SignIn';
 
-export default function HostPage({ edit = false }: { edit?: boolean }) {
-  const { code } = useParams();
+type View = 'home' | 'questions' | 'rooms' | 'room' | 'edit';
+
+export default function HostPage({ view }: { view: View }) {
+  const { code = '' } = useParams();
   const teacher = useTeacher();
 
   if (teacher.status === 'loading') return <Message title="불러오는 중" />;
   if (teacher.status === 'signedOut') return <SignIn />;
+  if (view === 'home') return <HostHome />;
+  if (view === 'questions') return <LibraryPage />;
+  if (view === 'rooms') return <RoomsPage />;
   return (
     <MotionConfig reducedMotion="user">
-      {code ? <HostRoom key={code} code={code} edit={edit} /> : <HostHome />}
+      <HostRoom key={code} code={code} edit={view === 'edit'} />
     </MotionConfig>
   );
 }

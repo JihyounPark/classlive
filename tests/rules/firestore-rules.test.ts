@@ -76,6 +76,21 @@ test('학생은 다음 문제를 미리 볼 수 없다', async () => {
   await assertSucceeds(deleteDoc(doc(db('t'), `${ROOM}/questions/q2`)));
 });
 
+test('선생님의 보관함은 본인만 읽고 쓴다', async () => {
+  const library = 'rooms/library-t';
+  await assertSucceeds(setDoc(doc(db('t'), library), { ownerUid: 't', title: '', live: null }));
+  const saved = `${library}/questions/x`;
+  await assertSucceeds(setDoc(doc(db('t'), saved), { kind: 'group', title: '비밀', questionIds: [] }));
+  await assertSucceeds(getDocs(collection(db('t'), `${library}/questions`)));
+  for (const other of ['a', 't2']) {
+    await assertFails(getDoc(doc(db(other), saved)));
+    await assertFails(getDocs(collection(db(other), `${library}/questions`)));
+    await assertFails(setDoc(doc(db(other), saved), { kind: 'group' }));
+    await assertFails(deleteDoc(doc(db(other), saved)));
+  }
+  await assertFails(setDoc(doc(db('a'), `${saved}/answers/${A}`), answer(0)));
+});
+
 test('학생은 답을 내고 고치지만, 다른 답을 찾아보거나 지울 수 없다', async () => {
   const mine = doc(db('a'), `${ANSWERS}/${A}`);
   await assertSucceeds(setDoc(mine, answer('봄')));

@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { Link, Navigate } from 'react-router';
+import { backend } from '../data';
 import { useOwnRoom } from '../data/hooks';
 import { RoomProblem } from '../ui/RoomProblem';
 import { Message } from '../ui/Message';
-import { saveLastRoom } from './last-room';
 import { Editor } from './Editor';
 import { Lobby } from './Lobby';
 import { Stage } from './Stage';
@@ -12,7 +12,8 @@ export function HostRoom({ code, edit }: { code: string; edit: boolean }) {
   const state = useOwnRoom(code);
   const ready = state.status === 'ready';
   useEffect(() => {
-    if (ready) saveLastRoom(code);
+    // 목록에 올리지 못해도 방은 쓸 수 있고, 다음에 열 때 다시 올린다.
+    if (ready) backend.rememberRoom(code).catch(() => {});
   }, [ready, code]);
 
   if (state.status === 'loading') return <Message title="불러오는 중" />;
@@ -26,10 +27,10 @@ export function HostRoom({ code, edit }: { code: string; edit: boolean }) {
           없는 방이거나 다른 계정으로 만든 방입니다. 번호와 로그인한 계정을 확인해 주세요.
         </p>
         <Link
-          to="/host"
+          to="/host/rooms"
           className="mt-2 flex h-14 items-center rounded-2xl bg-accent px-8 text-lg font-bold text-white"
         >
-          처음으로
+          방 목록 보기
         </Link>
       </Message>
     );

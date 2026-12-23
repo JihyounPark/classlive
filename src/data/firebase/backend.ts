@@ -7,12 +7,14 @@ import {
   signOut,
 } from 'firebase/auth';
 import {
+  arrayRemove,
   arrayUnion,
   collection,
   deleteDoc,
   deleteField,
   doc,
   getCountFromServer,
+  getDoc,
   getDocsFromServer,
   onSnapshot,
   runTransaction,
@@ -35,7 +37,7 @@ import {
   type Unsubscribe,
 } from '../types';
 import { studentDb, teacherClient, USE_EMULATOR } from './client';
-import { parseAnswer, parseHidden, parseQuestion, parseRoom } from './parse';
+import { parseAnswer, parseHidden, parseLibrary, parseQuestion, parseRoom } from './parse';
 import { studentId } from './student-id';
 
 const CODE_ATTEMPTS = 20;
@@ -130,6 +132,43 @@ function teacherUid(): string {
   return uid;
 }
 
+/**
+ * 선생님의 보관함. 학생이 들어올 수 없는 이름의 방을 하나 두고 그 `questions`에 저장한다.
+ * 방의 문제는 방 주인만 읽고 쓸 수 있으므로 보안 규칙을 바꾸지 않아도 남에게 보이지 않는다.
+ * 방 문서 자체는 누구나 읽을 수 있으니 거기에는 아무 내용도 쓰지 않는다.
+ */
+const libraryCode = (uid: string) => `library-${uid}`;
+const libraryRef = (db: Firestore, uid: string) => questionsRef(db, libraryCode(uid));
+const roomEntryId = (code: string) => `room-${code}`;
+
+const openLibraries = new Map<string, Promise<void>>();
+/** 규칙이 방 주인을 확인하므로, 보관함을 읽거나 쓰기 전에 방 문서가 있어야 한다. */
+async function openLibrary() {
+  const { db } = teacherClient();
+  const uid = teacherUid();
+  let opening = openLibraries.get(uid);
+  if (!opening) {
+    opening = (async () => {
+      const ref = roomRef(db, libraryCode(uid));
+      if (!(await getDoc(ref)).exists()) await setDoc(ref, { ownerUid: uid, title: '', live: null });
+    })();
+    openLibraries.set(uid, opening);
+    opening.catch(() => openLibraries.delete(uid));
+  }
+  await opening;
+  return { db, uid, library: libraryRef(db, uid) };
+}
+
+const roomEntry = (code: string, title: string) => ({ kind: 'room', code, title, order: Date.now() });
+
+/** 방의 문제 목록 끝에 순서대로 더한다. */
+function putQuestions(batch: WriteBatch, db: Firestore, code: string, drafts: QuestionDraft[]) {
+  const now = Date.now();
+  drafts.forEach(({ type, text, options }, index) =>
+    batch.set(doc(questionsRef(db, code)), { order: now + index, type, text, options }),
+  );
+}
+
 export function createFirebaseBackend(): QuizBackend {
   return {
     watchRoom(code, onChange) {
@@ -198,9 +237,81 @@ export function createFirebaseBackend(): QuizBackend {
 
     signOutTeacher: () => signOut(teacherClient().auth),
 
-    async createRoom(title) {
-      const { db } = teacherClient();
-      const ownerUid = teacherUid();
+    watchLibrary(onChange, onError) {
+      let stop: Unsubscribe | null = null;
+      let cancelled = false;
+      openLibrary().then(({ library }) => {
+        if (cancelled) return;
+        stop = onSnapshot(
+          library,
+          (snapshot) =>
+            onChange(parseLibrary(snapshot.docs.map((entry) => ({ id: entry.id, data: entry.data() })))),
+          onError,
+        );
+      }, () => !cancelled && onError());
+      return () => {
+        cancelled = true;
+        stop?.();
+      };
+    },
+
+    async saveLibraryQuestion({ type, text, options }, id) {
+      const { library } = await openLibrary();
+      if (id) await updateDoc(doc(library, id), { type, text, options });
+      else await setDoc(doc(library), { kind: 'question', order: Date.now(), type, text, options });
+    },
+
+    async deleteLibraryQuestion(id) {
+      const { db, library } = await openLibrary();
+      const entries = await getDocsFromServer(library);
+      const batch = writeBatch(db);
+      batch.delete(doc(library, id));
+      for (const entry of entries.docs) {
+        const { kind, questionIds } = entry.data();
+        if (kind === 'group' && Array.isArray(questionIds) && questionIds.includes(id)) {
+          batch.update(entry.ref, { questionIds: arrayRemove(id) });
+        }
+      }
+      await batch.commit();
+    },
+
+    async copyToLibrary(drafts) {
+      const { db, library } = await openLibrary();
+      const key = ({ type, text, options }: QuestionDraft) => JSON.stringify([type, text, options]);
+      const entries = await getDocsFromServer(library);
+      const saved = parseLibrary(entries.docs.map((entry) => ({ id: entry.id, data: entry.data() })));
+      const known = new Set(saved.questions.map(key));
+      const added = drafts.filter((draft) => !known.has(key(draft)) && known.add(key(draft)));
+      const batch = writeBatch(db);
+      // 최근 것이 위에 오므로, 방에서의 순서대로 보이게 거꾸로 센다.
+      const last = Date.now() + added.length;
+      added.forEach(({ type, text, options }, index) =>
+        batch.set(doc(library), { kind: 'question', order: last - index, type, text, options }),
+      );
+      await batch.commit();
+      return added.length;
+    },
+
+    async saveGroup({ title, questionIds }, id) {
+      const { library } = await openLibrary();
+      if (id) await updateDoc(doc(library, id), { title, questionIds });
+      else await setDoc(doc(library), { kind: 'group', order: Date.now(), title, questionIds });
+    },
+
+    async deleteGroup(id) {
+      const { library } = await openLibrary();
+      await deleteDoc(doc(library, id));
+    },
+
+    async rememberRoom(code) {
+      const { db, uid, library } = await openLibrary();
+      const room = (await getDoc(roomRef(db, code))).data();
+      if (room?.ownerUid !== uid) return;
+      await setDoc(doc(library, roomEntryId(code)), roomEntry(code, parseRoom(code, room).title));
+    },
+
+    async createRoom(title, questions) {
+      const { db, uid: ownerUid, library } = await openLibrary();
       for (let i = 0; i < CODE_ATTEMPTS; i++) {
         const code = randomCode();
         const ref = roomRef(db, code);
@@ -209,7 +320,19 @@ export function createFirebaseBackend(): QuizBackend {
           transaction.set(ref, { ownerUid, title, live: null });
           return true;
         });
-        if (created) return code;
+        if (!created) continue;
+        try {
+          // 규칙이 방 주인을 확인하므로 방을 만든 다음에 문제를 넣는다.
+          const batch = writeBatch(db);
+          putQuestions(batch, db, code, questions);
+          batch.set(doc(library, roomEntryId(code)), roomEntry(code, title));
+          await batch.commit();
+        } catch (error) {
+          // 문제가 빠진 방을 남기지 않는다.
+          await deleteDoc(ref).catch(() => {});
+          throw error;
+        }
+        return code;
       }
       throw new Error('no free room code');
     },
@@ -274,6 +397,13 @@ export function createFirebaseBackend(): QuizBackend {
       return { id: ref.id, order, type, text, options, asked: false };
     },
 
+    async addQuestions(code, drafts) {
+      const { db } = teacherClient();
+      const batch = writeBatch(db);
+      putQuestions(batch, db, code, drafts);
+      await batch.commit();
+    },
+
     async updateQuestion(code, question, { type, text, options }) {
       const { db } = teacherClient();
       const ref = doc(questionsRef(db, code), question.id);
@@ -331,10 +461,13 @@ export function createFirebaseBackend(): QuizBackend {
     },
 
     async deleteRoom(code) {
-      const { db } = teacherClient();
+      const { db, library } = await openLibrary();
       const questions = await deleteAllAnswers(db, code);
       await inBatches(db, questions, (batch, ref) => batch.delete(ref));
-      await deleteDoc(roomRef(db, code));
+      const batch = writeBatch(db);
+      batch.delete(roomRef(db, code));
+      batch.delete(doc(library, roomEntryId(code)));
+      await batch.commit();
     },
 
     async updateLive(code, change) {
