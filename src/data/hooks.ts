@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   backend,
   type AnswerValue,
+  type Library,
   type RoomState,
   type SavedQuestion,
   type TeacherState,
@@ -62,6 +63,14 @@ export function useHiddenWords(code: string, questionId: string) {
     return backend.watchHiddenWords(code, questionId, setHidden, () => setFailed(true));
   }, [code, questionId]);
   return { hidden, failed };
+}
+
+/** library가 null이면 아직 읽는 중 */
+export function useLibrary() {
+  const [library, setLibrary] = useState<Library | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => backend.watchLibrary(setLibrary, () => setFailed(true)), []);
+  return { library, failed };
 }
 
 /** questions가 null이면 아직 읽는 중 */

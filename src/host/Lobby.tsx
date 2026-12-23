@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { backend, type Room } from '../data';
 import { useQuestions } from '../data/hooks';
 import { RoomCode } from '../ui/RoomCode';
+import { Brand } from './Brand';
 import { PRIMARY, SECONDARY } from './buttons';
 import { JoinQr } from './JoinQr';
 import { useAction } from './useAction';
@@ -19,9 +20,12 @@ export function Lobby({ room }: { room: Room }) {
   return (
     <main className="flex min-h-dvh flex-col px-[clamp(1.25rem,4vw,4rem)] py-6">
       <div className="flex items-center justify-between gap-6">
-        <p className="min-w-0 text-2xl font-bold">{room.title}</p>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-6">
+          <Brand />
+          <p className="min-w-0 text-2xl font-bold">{room.title}</p>
+        </div>
         <Link
-          to="/host"
+          to="/host/rooms"
           className="flex min-h-12 shrink-0 items-center text-lg font-semibold text-ink-soft underline underline-offset-4"
         >
           다른 방
@@ -52,7 +56,7 @@ export function Lobby({ room }: { room: Room }) {
                 </button>
               )}
               <Link to={edit} className={`${next ? SECONDARY : PRIMARY} flex items-center`}>
-                {questions.length ? `문제 목록 (${questions.length}개)` : '문제 만들기'}
+                {questions.length ? `문제 목록 (${questions.length}개)` : '문제 넣기'}
               </Link>
             </div>
           )}

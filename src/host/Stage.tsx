@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { backend, type LiveQuestion, type Room } from '../data';
 import { useAnswers, useQuestions } from '../data/hooks';
 import { RoomCode } from '../ui/RoomCode';
+import { Brand } from './Brand';
 import { PRIMARY, SECONDARY } from './buttons';
 import { ChoiceResult } from './ChoiceResult';
 import { Dialog } from './Dialog';
@@ -58,7 +59,8 @@ export function Stage({ room, live }: { room: Room; live: LiveQuestion }) {
   return (
     <main className="flex min-h-dvh flex-col">
       <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-line bg-surface px-[clamp(1.25rem,4vw,4rem)] py-4">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4">
+          <Brand />
           <span className="text-2xl font-semibold">방 번호</span>
           <RoomCode code={room.code} size="small" />
           <button

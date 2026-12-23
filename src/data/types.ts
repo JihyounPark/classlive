@@ -16,6 +16,32 @@ export interface SavedQuestion extends QuestionDraft {
   asked: boolean;
 }
 
+/** 방과 상관없이 만들어 둔 문제. 방에는 복사해 넣으므로 고치거나 지워도 이미 만든 방은 그대로다. */
+export interface LibraryQuestion extends QuestionDraft {
+  id: string;
+}
+
+/** 함께 낼 문제 묶음 */
+export interface QuestionGroup {
+  id: string;
+  title: string;
+  /** 내는 순서. 지운 문제는 들어 있지 않다. */
+  questionIds: string[];
+}
+
+export interface RoomEntry {
+  code: string;
+  title: string;
+  openedAt: number;
+}
+
+/** 선생님이 만들어 둔 문제와 문제 그룹, 쓰던 방. 모두 최근 것부터 */
+export interface Library {
+  questions: LibraryQuestion[];
+  groups: QuestionGroup[];
+  rooms: RoomEntry[];
+}
+
 /** 지금 진행 중인 문제. 학생은 이것만 볼 수 있다. */
 export interface LiveQuestion extends QuestionDraft {
   questionId: string;
@@ -74,8 +100,21 @@ export interface QuizBackend {
   /** 실패하면 SignInError를 던진다. */
   signInTeacher(): Promise<void>;
   signOutTeacher(): Promise<void>;
-  /** 쓰이지 않는 번호로 방을 만들고 그 번호를 돌려준다. */
-  createRoom(title: string): Promise<string>;
+  watchLibrary(onChange: (library: Library) => void, onError: () => void): Unsubscribe;
+  /** id가 없으면 새로 만든다. */
+  saveLibraryQuestion(draft: QuestionDraft, id?: string): Promise<void>;
+  /** 문제를 지우고, 들어 있던 그룹에서도 뺀다. */
+  deleteLibraryQuestion(id: string): Promise<void>;
+  /** 이미 똑같은 문제가 있으면 건너뛰고, 새로 넣은 수를 돌려준다. */
+  copyToLibrary(drafts: QuestionDraft[]): Promise<number>;
+  /** id가 없으면 새로 만든다. */
+  saveGroup(group: Omit<QuestionGroup, 'id'>, id?: string): Promise<void>;
+  /** 그룹만 지운다. 문제는 남는다. */
+  deleteGroup(id: string): Promise<void>;
+  /** 쓰이지 않는 번호로 방을 만들어 문제를 순서대로 넣고, 그 번호를 돌려준다. */
+  createRoom(title: string, questions: QuestionDraft[]): Promise<string>;
+  /** 내가 만든 방이면 쓰던 방 목록에 올린다. */
+  rememberRoom(code: string): Promise<void>;
   /** 내가 만든 방이 아니면 missing으로 알린다. */
   watchOwnRoom(code: string, onChange: (state: RoomState) => void): Unsubscribe;
   watchAnswers(
@@ -101,6 +140,8 @@ export interface QuizBackend {
   ): Unsubscribe;
   /** 새 문제를 목록 끝에 더하고 돌려준다. */
   addQuestion(code: string, draft: QuestionDraft): Promise<SavedQuestion>;
+  /** 여러 문제를 순서대로 목록 끝에 더한다. */
+  addQuestions(code: string, drafts: QuestionDraft[]): Promise<void>;
   /** 문제를 고친다. 유형이나 보기가 바뀌면 받은 답이 맞지 않으므로 함께 지운다. */
   updateQuestion(code: string, question: SavedQuestion, draft: QuestionDraft): Promise<void>;
   /** 문제와 받은 답을 지운다. */

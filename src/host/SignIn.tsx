@@ -21,7 +21,7 @@ export function SignIn() {
     <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
       <h1 className="text-3xl font-bold">선생님 화면</h1>
       <p className="text-lg text-ink-soft">
-        구글 계정으로 로그인하면 방을 만들 수 있습니다. 학생은 로그인하지 않습니다.
+        구글 계정으로 로그인하면 문제와 방을 만들 수 있습니다. 학생은 로그인하지 않습니다.
       </p>
       <button
         type="button"
