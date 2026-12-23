@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { AnswerClosedError, backend, type AnswerValue, type LiveQuestion, type Room } from '../data';
 import { useMyAnswer } from '../data/hooks';
 import { CorrectBadge } from '../ui/CorrectBadge';
@@ -8,6 +8,12 @@ export function AnswerForm({ room, live }: { room: Room; live: LiveQuestion }) {
   const [draft, setDraft] = useState<AnswerValue | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // 답하기 전이라도 보고 있는 학생으로 센다. 세지 못해도 답하는 데는 지장이 없다.
+  const waiting = live.open && saved === null;
+  useEffect(() => {
+    if (waiting) backend.markPresent(room.code, live.questionId).catch(() => {});
+  }, [waiting, room.code, live.questionId]);
 
   const submitted = saved !== undefined && saved !== null;
   // 마감 뒤에는 고르기만 하고 내지 않은 답이 낸 답처럼 보이지 않게 한다.
@@ -146,7 +152,7 @@ export function AnswerForm({ room, live }: { room: Room; live: LiveQuestion }) {
         <h1 className="mt-3 text-[1.75rem] leading-snug font-bold">{live.text}</h1>
 
         {input()}
-        <p className="mt-6 text-sm text-ink-soft">낸 답은 선생님이 삭제할 때까지 보관됩니다.</p>
+        <p className="mt-6 text-sm text-ink-soft">참여 표시와 낸 답은 선생님이 삭제할 때까지 보관됩니다.</p>
       </div>
 
       <div className="sticky bottom-0 border-t border-line bg-surface px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">

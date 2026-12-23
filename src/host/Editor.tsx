@@ -8,6 +8,7 @@ import { ConfirmDelete } from './ConfirmDelete';
 import { ImportDialog } from './ImportDialog';
 import { optionSummary, TYPE_NAMES } from './question-types';
 import { QuestionForm } from './QuestionForm';
+import { readScreenStats } from './useScreenStats';
 import { useAction } from './useAction';
 
 type Deleting =
@@ -32,7 +33,7 @@ export function Editor({ room }: { room: Room }) {
 
   const start = (question: SavedQuestion) =>
     void run(async () => {
-      await backend.startQuestion(code, question);
+      await backend.startQuestion(code, question, readScreenStats());
       navigate(`/host/${code}`);
     });
 

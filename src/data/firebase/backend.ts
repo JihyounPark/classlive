@@ -17,10 +17,12 @@ import {
   getDoc,
   getDocsFromServer,
   onSnapshot,
+  query,
   runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
   type DocumentData,
   type DocumentReference,
@@ -37,7 +39,7 @@ import {
   type Unsubscribe,
 } from '../types';
 import { studentDb, teacherClient, USE_EMULATOR } from './client';
-import { parseAnswer, parseHidden, parseLibrary, parseQuestion, parseRoom } from './parse';
+import { PRESENT, parseAnswer, parseHidden, parseLibrary, parseQuestion, parseRoom } from './parse';
 import { studentId } from './student-id';
 
 const CODE_ATTEMPTS = 20;
@@ -202,6 +204,16 @@ export function createFirebaseBackend(): QuizBackend {
       );
     },
 
+    async markPresent(code, questionId) {
+      const db = studentDb();
+      const ref = doc(answersRef(db, code, questionId), studentId(code));
+      // 같은 휴대폰의 다른 탭에서 낸 답을 덮어쓰지 않도록 없을 때만 쓴다.
+      await runTransaction(db, async (transaction) => {
+        if ((await transaction.get(ref)).exists()) return;
+        transaction.set(ref, { value: PRESENT, at: serverTimestamp() });
+      });
+    },
+
     async submitAnswer(code, questionId, value) {
       const ref = doc(answersRef(studentDb(), code, questionId), studentId(code));
       try {
@@ -360,11 +372,12 @@ export function createFirebaseBackend(): QuizBackend {
       return onSnapshot(
         answersRef(teacherClient().db, code, questionId),
         (snapshot) =>
-          onChange(
-            snapshot.docs
+          onChange({
+            values: snapshot.docs
               .map((answer) => parseAnswer(answer.data()))
               .filter((value) => value !== null),
-          ),
+            present: snapshot.size,
+          }),
         onError,
       );
     },
@@ -440,13 +453,13 @@ export function createFirebaseBackend(): QuizBackend {
       await batch.commit();
     },
 
-    async startQuestion(code, { id, type, text, options }) {
+    async startQuestion(code, { id, type, text, options }, showResult) {
       const { db } = teacherClient();
       const batch = writeBatch(db);
       batch.update(doc(questionsRef(db, code), id), { askedAt: Date.now() });
       batch.update(roomRef(db, code), {
         // 정답은 선생님이 공개할 때만 넣는다. 방 문서는 학생이 읽기 때문이다.
-        live: { questionId: id, type, text, options, open: true, showResult: false, answer: null },
+        live: { questionId: id, type, text, options, open: true, showResult, answer: null },
       });
       await batch.commit();
     },
@@ -457,7 +470,10 @@ export function createFirebaseBackend(): QuizBackend {
         ? [questionId]
         : (await getDocsFromServer(questionsRef(db, code))).docs.map((question) => question.id);
       const counts = await Promise.all(
-        ids.map(async (id) => (await getCountFromServer(answersRef(db, code, id))).data().count),
+        ids.map(async (id) => {
+          const answered = query(answersRef(db, code, id), where('value', '!=', PRESENT));
+          return (await getCountFromServer(answered)).data().count;
+        }),
       );
       return counts.reduce((sum, count) => sum + count, 0);
     },

@@ -3,9 +3,12 @@ import { Link } from 'react-router';
 import type { Room, SavedQuestion } from '../data';
 import { RoomBackendContext, useQuestions } from '../data/hooks';
 import { PRIMARY, SECONDARY } from '../host/buttons';
+import { ScreenSetup } from '../host/ScreenSetup';
 import { Stage } from '../host/Stage';
+import { readScreenStats } from '../host/useScreenStats';
 import { Message } from '../ui/Message';
 import { shortAnswers } from './answers';
+import { castPractice } from './mirror';
 import { createSimulation, STUDENTS, type Simulation } from './simulation';
 
 /** 가상 학생 50명과 방의 문제를 미리 진행해 본다. 저장하는 것은 없다. */
@@ -24,7 +27,11 @@ function Practice({ room, questions }: { room: Room; questions: SavedQuestion[] 
   useEffect(() => {
     const next = createSimulation(room, saved);
     setSimulation(next);
-    return () => next.stop();
+    const endCast = castPractice(room.code, next);
+    return () => {
+      endCast();
+      next.stop();
+    };
     // 방 정보가 새로 와도 진행 중인 연습을 끊지 않는다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved, round]);
@@ -111,7 +118,7 @@ function Running({
           <button
             type="button"
             className={PRIMARY}
-            onClick={() => void simulation.startQuestion(code, next)}
+            onClick={() => void simulation.startQuestion(code, next, readScreenStats())}
           >
             {index + 1}번 문제 시작
           </button>
@@ -120,6 +127,7 @@ function Running({
           처음부터 다시
         </button>
       </div>
+      <ScreenSetup code={code} />
       <p className="flex min-h-12 items-center text-lg">{leave}</p>
     </main>
   );

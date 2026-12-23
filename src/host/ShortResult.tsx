@@ -16,10 +16,13 @@ export function ShortResult({
   code,
   questionId,
   values,
+  readOnly,
 }: {
   code: string;
   questionId: string;
   values: AnswerValue[];
+  /** 강의실 화면에서는 숨기지 않고 보기만 한다. */
+  readOnly: boolean;
 }) {
   const [view, setView] = useState<'cloud' | 'list'>('cloud');
   const backend = useRoomBackend();
@@ -45,9 +48,9 @@ export function ShortResult({
   return (
     <div className="flex flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xl text-ink-soft">답을 누르면 화면에서 숨깁니다.</p>
-        <div className="flex flex-wrap items-center gap-4">
-          {hiddenCount > 0 && (
+        {!readOnly && <p className="text-xl text-ink-soft">답을 누르면 두 화면에서 숨깁니다.</p>}
+        <div className="ml-auto flex flex-wrap items-center gap-4">
+          {!readOnly && hiddenCount > 0 && (
             <button
               type="button"
               className="min-h-12 text-xl font-semibold text-accent-deep underline underline-offset-4"
@@ -65,13 +68,14 @@ export function ShortResult({
         </p>
       )}
       {view === 'cloud' ? (
-        <WordCloud words={words} onHide={hide} />
+        <WordCloud words={words} onHide={readOnly ? undefined : hide} />
       ) : (
         <ul className="flex flex-wrap content-start gap-3">
           {words.map((word) => (
             <li key={word.key}>
               <button
                 type="button"
+                disabled={readOnly}
                 onClick={() => hide(word)}
                 className="flex min-h-14 items-baseline gap-3 rounded-xl border-2 border-line bg-surface px-5 py-2 text-left text-2xl font-semibold"
               >

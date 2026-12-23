@@ -4,6 +4,7 @@ import { backend } from '../data';
 import { useOwnRoom } from '../data/hooks';
 import { RoomProblem } from '../ui/RoomProblem';
 import { Message } from '../ui/Message';
+import { Classroom } from './Classroom';
 import { Editor } from './Editor';
 import { Lobby } from './Lobby';
 import { PracticePage } from '../practice/PracticePage';
@@ -14,7 +15,7 @@ export function HostRoom({
   view,
 }: {
   code: string;
-  view: 'room' | 'edit' | 'practice';
+  view: 'room' | 'edit' | 'practice' | 'screen';
 }) {
   const state = useOwnRoom(code);
   const ready = state.status === 'ready';
@@ -44,6 +45,7 @@ export function HostRoom({
   }
 
   const { room } = state;
+  if (view === 'screen') return <Classroom room={room} />;
   if (!room.live) {
     if (view === 'edit') return <Editor room={room} />;
     if (view === 'practice') return <PracticePage room={room} />;
