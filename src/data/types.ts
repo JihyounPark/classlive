@@ -80,7 +80,8 @@ export type RoomState =
   /** 저절로 풀리지 않는 문제. 새로고침해야 한다. */
   | { status: 'error' }
   | { status: 'missing' }
-  | { status: 'ready'; room: Room };
+  /** stale이면 연결이 끊겨 마지막으로 받은 내용이다. */
+  | { status: 'ready'; room: Room; stale?: boolean };
 
 /** loading은 로그인 여부를 확인하는 중 */
 export type TeacherState = { status: 'loading' | 'signedOut' | 'signedIn' };

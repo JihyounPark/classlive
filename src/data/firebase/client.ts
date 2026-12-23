@@ -2,6 +2,7 @@ import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, type Auth } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore';
 import { firebaseConfig } from '../../firebase-config';
+import { reconnectOnWake } from './connection';
 
 /** 자동 시험용 빌드(`--mode emulator`)에서만 참. 공개용 빌드에는 이 분기가 남지 않는다. */
 export const USE_EMULATOR = import.meta.env.MODE === 'emulator';
@@ -16,6 +17,7 @@ function connect(name: string): FirebaseApp {
 function openDb(app: FirebaseApp): Firestore {
   const db = getFirestore(app);
   if (USE_EMULATOR) connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  reconnectOnWake(db);
   return db;
 }
 

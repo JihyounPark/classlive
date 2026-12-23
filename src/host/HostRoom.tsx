@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { Link, Navigate } from 'react-router';
-import { backend } from '../data';
+import { backend, type RoomState } from '../data';
 import { useOwnRoom } from '../data/hooks';
+import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { RoomProblem } from '../ui/RoomProblem';
 import { Message } from '../ui/Message';
 import { Classroom } from './Classroom';
@@ -9,15 +10,22 @@ import { Editor } from './Editor';
 import { Lobby } from './Lobby';
 import { PracticePage } from '../practice/PracticePage';
 import { Stage } from './Stage';
+import { useWakeLock } from './useWakeLock';
 
-export function HostRoom({
-  code,
-  view,
-}: {
-  code: string;
-  view: 'room' | 'edit' | 'practice' | 'screen';
-}) {
+type View = 'room' | 'edit' | 'practice' | 'screen';
+
+export function HostRoom({ code, view }: { code: string; view: View }) {
+  useWakeLock();
   const state = useOwnRoom(code);
+  return (
+    <>
+      {state.status === 'ready' && <ConnectionNotice stale={state.stale} />}
+      <RoomView code={code} view={view} state={state} />
+    </>
+  );
+}
+
+function RoomView({ code, view, state }: { code: string; view: View; state: RoomState }) {
   const ready = state.status === 'ready';
   useEffect(() => {
     // 목록에 올리지 못해도 방은 쓸 수 있고, 다음에 열 때 다시 올린다.

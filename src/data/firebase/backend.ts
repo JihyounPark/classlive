@@ -38,13 +38,17 @@ import {
   type SavedQuestion,
   type Unsubscribe,
 } from '../types';
+import { throttle } from '../throttle';
 import { studentDb, teacherClient, USE_EMULATOR } from './client';
+import { createRetry } from './connection';
 import { PRESENT, parseAnswer, parseHidden, parseLibrary, parseQuestion, parseRoom } from './parse';
 import { studentId } from './student-id';
 
 const CODE_ATTEMPTS = 20;
 /** 한 번에 묶어 쓸 수 있는 문서 수(500)보다 작게 */
 const BATCH_SIZE = 400;
+/** 답이 한꺼번에 들어와도 화면은 1초에 두 번까지만 다시 그린다. */
+const ANSWER_INTERVAL = 500;
 
 const roomRef = (db: Firestore, code: string) => doc(db, 'rooms', code);
 const questionsRef = (db: Firestore, code: string) => collection(db, 'rooms', code, 'questions');
@@ -59,17 +63,29 @@ function subscribeRoom(
   onChange: (state: RoomState) => void,
   allowed: (data: DocumentData) => boolean = () => true,
 ): Unsubscribe {
-  return onSnapshot(
+  const retry = createRetry(db);
+  const stop = onSnapshot(
     roomRef(db, code),
+    // 내용이 그대로여도 연결이 끊기고 이어진 것을 알기 위해 받는다. 읽기 횟수는 늘지 않는다.
+    { includeMetadataChanges: true },
     (snapshot) => {
       const data = snapshot.data();
-      if (data && allowed(data)) onChange({ status: 'ready', room: parseRoom(code, data) });
+      const stale = snapshot.metadata.fromCache;
+      retry(stale);
+      if (data && allowed(data)) onChange({ status: 'ready', room: parseRoom(code, data), stale });
       // 서버에 닿지 못해 비어 있는 것과 정말 없는 방을 구분한다.
-      else if (!data && snapshot.metadata.fromCache) onChange({ status: 'offline' });
+      else if (!data && stale) onChange({ status: 'offline' });
       else onChange({ status: 'missing' });
     },
-    () => onChange({ status: 'error' }),
+    () => {
+      retry(false);
+      onChange({ status: 'error' });
+    },
   );
+  return () => {
+    retry(false);
+    stop();
+  };
 }
 
 /** 서버가 저장한 내용이 화면 구독까지 돌아올 때를 기다린다. */
@@ -369,10 +385,11 @@ export function createFirebaseBackend(): QuizBackend {
     },
 
     watchAnswers(code, questionId, onChange, onError) {
-      return onSnapshot(
+      const answers = throttle(onChange, ANSWER_INTERVAL);
+      const stop = onSnapshot(
         answersRef(teacherClient().db, code, questionId),
         (snapshot) =>
-          onChange({
+          answers.push({
             values: snapshot.docs
               .map((answer) => parseAnswer(answer.data()))
               .filter((value) => value !== null),
@@ -380,6 +397,10 @@ export function createFirebaseBackend(): QuizBackend {
           }),
         onError,
       );
+      return () => {
+        answers.cancel();
+        stop();
+      };
     },
 
     watchHiddenWords(code, questionId, onChange, onError) {

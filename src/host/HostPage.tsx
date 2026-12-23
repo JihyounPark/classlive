@@ -1,6 +1,7 @@
 import { MotionConfig } from 'motion/react';
 import { useParams } from 'react-router';
 import { useTeacher } from '../data/hooks';
+import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { Message } from '../ui/Message';
 import { HostHome } from './HostHome';
 import { HostRoom } from './HostRoom';
@@ -16,9 +17,16 @@ export default function HostPage({ view }: { view: View }) {
 
   if (teacher.status === 'loading') return <Message title="불러오는 중" />;
   if (teacher.status === 'signedOut') return <SignIn />;
-  if (view === 'home') return <HostHome />;
-  if (view === 'questions') return <LibraryPage />;
-  if (view === 'rooms') return <RoomsPage />;
+  if (view === 'home' || view === 'questions' || view === 'rooms') {
+    return (
+      <>
+        <ConnectionNotice />
+        {view === 'home' && <HostHome />}
+        {view === 'questions' && <LibraryPage />}
+        {view === 'rooms' && <RoomsPage />}
+      </>
+    );
+  }
   return (
     <MotionConfig reducedMotion="user">
       <HostRoom key={code} code={code} view={view} />
