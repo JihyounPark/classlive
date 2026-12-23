@@ -18,7 +18,7 @@ export function ViewSwitch<T extends string>({
           type="button"
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
-          className={`min-h-12 rounded-lg px-4 text-xl font-bold ${
+          className={`min-h-12 rounded-lg px-3 text-xl sm:px-4 font-bold ${
             value === option.value ? 'bg-surface text-ink' : 'text-ink-soft'
           }`}
         >

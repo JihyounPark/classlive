@@ -2,6 +2,9 @@ import { motion } from 'motion/react';
 import { CorrectBadge } from '../ui/CorrectBadge';
 import type { TallyRow } from './tally';
 
+/** 통계가 없을 때는 보기를 읽기 쉽게 크게 채워 보인다. */
+const PLAIN = 'rounded-2xl border border-line bg-surface px-3 py-2 sm:px-5';
+
 /** 보기 목록. 결과를 켜면 그 자리에서 막대가 자란다. */
 export function ChoiceResult({
   rows,
@@ -14,14 +17,25 @@ export function ChoiceResult({
   correct: number | null;
 }) {
   return (
-    <ol className="flex flex-1 flex-col justify-center gap-[clamp(1rem,3.2vh,2.25rem)]">
+    <ol
+      className={`flex flex-1 flex-col justify-center ${
+        showResult ? 'gap-[clamp(0.5rem,2vh,1rem)] sm:gap-[clamp(1rem,3.2vh,2.25rem)]' : 'gap-[clamp(0.5rem,1.6vh,1.25rem)]'
+      }`}
+    >
       {rows.map((row, index) => (
-        <li key={index} className="flex items-center gap-x-3 sm:gap-x-6">
+        <li
+          key={index}
+          className={`flex items-center gap-x-3 sm:gap-x-6 ${showResult ? '' : PLAIN}`}
+        >
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-track text-2xl sm:size-14 sm:text-3xl font-bold tabular-nums">
             {index + 1}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-xl sm:text-[clamp(1.75rem,2.5vw,2.75rem)] leading-tight font-semibold">
+            <p
+              className={`text-xl leading-tight font-semibold ${
+                showResult ? 'sm:text-[clamp(1.75rem,2.5vw,2.75rem)]' : 'sm:text-[clamp(2rem,2.9vw,3.25rem)]'
+              }`}
+            >
               {row.label}
               {index === correct && <CorrectBadge />}
             </p>

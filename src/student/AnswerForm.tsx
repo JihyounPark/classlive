@@ -63,10 +63,12 @@ export function AnswerForm({
     }
   }
 
+  const right = !live.open && live.answer !== null && saved === live.answer;
+
   function status() {
     if (sending && (!connected || slow)) return '연결되면 저절로 보냅니다. 이 화면을 닫지 마세요.';
     if (!live.open && live.answer !== null) {
-      if (saved === live.answer) return '정답입니다.';
+      if (right) return '정답입니다.';
       return `정답은 ${live.answer + 1}번입니다.`;
     }
     if (error) return error;
@@ -178,10 +180,10 @@ export function AnswerForm({
         {!live.open && <p className="text-xl font-bold">답변이 마감되었습니다</p>}
         <p
           role="status"
-          className={`text-base font-semibold ${
+          className={`font-semibold ${live.answer === null ? 'text-base' : 'text-lg'} ${
             error
               ? 'text-danger'
-              : live.open && submitted && !changed
+              : right || (live.open && submitted && !changed)
                 ? 'text-open'
                 : 'text-ink-soft'
           }`}
@@ -192,14 +194,22 @@ export function AnswerForm({
           <button
             type="submit"
             disabled={!changed || sending}
-            className="mt-3 h-16 w-full rounded-2xl bg-accent text-xl font-bold text-white transition-colors active:bg-accent-deep disabled:bg-track disabled:text-ink-soft"
+            className={`mt-3 h-16 w-full rounded-2xl bg-accent text-xl font-bold text-white transition-colors active:bg-accent-deep ${
+              submitted && !changed
+                ? 'disabled:bg-open-wash disabled:text-open'
+                : 'disabled:bg-track disabled:text-ink-soft'
+            }`}
           >
             {sending
               ? '보내는 중'
               : submitted
                 ? changed
                   ? '이 답으로 바꾸기'
-                  : '제출됨'
+                  : (
+                    <>
+                      <span aria-hidden>✓ </span>제출됨
+                    </>
+                  )
                 : '제출하기'}
           </button>
         )}

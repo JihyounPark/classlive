@@ -111,10 +111,30 @@ export function Editor({ room }: { room: Room }) {
           const after = questions[index + 1];
           return (
             <li key={question.id} className="rounded-2xl border border-line bg-surface p-4">
-              <p className="text-base font-semibold text-ink-soft">
-                {index + 1}번 · {TYPE_NAMES[question.type]}
-                {question.asked && ' · 낸 문제'}
-              </p>
+              <div className="flex items-center gap-2">
+                <p className="text-base font-semibold mr-auto text-ink-soft">
+                  {index + 1}번 · {TYPE_NAMES[question.type]}
+                  {question.asked && ' · 낸 문제'}
+                </p>
+                <button
+                  type="button"
+                  className={SMALL}
+                  aria-label={`${index + 1}번 문제 위로`}
+                  disabled={busy || !before}
+                  onClick={() => before && void run(() => backend.swapQuestions(code, question, before))}
+                >
+                  ▲
+                </button>
+                <button
+                  type="button"
+                  className={SMALL}
+                  aria-label={`${index + 1}번 문제 아래로`}
+                  disabled={busy || !after}
+                  onClick={() => after && void run(() => backend.swapQuestions(code, question, after))}
+                >
+                  ▼
+                </button>
+              </div>
               <p className="mt-1 text-xl font-bold">{question.text}</p>
               {question.type === 'choice' && (
                 <p className="mt-1 text-base text-ink-soft">{optionSummary(question)}</p>
@@ -140,24 +160,6 @@ export function Editor({ room }: { room: Room }) {
                   onClick={() => setDeleting({ kind: 'question', question })}
                 >
                   삭제
-                </button>
-                <button
-                  type="button"
-                  className={SMALL}
-                  aria-label={`${index + 1}번 문제 위로`}
-                  disabled={busy || !before}
-                  onClick={() => before && void run(() => backend.swapQuestions(code, question, before))}
-                >
-                  ▲
-                </button>
-                <button
-                  type="button"
-                  className={SMALL}
-                  aria-label={`${index + 1}번 문제 아래로`}
-                  disabled={busy || !after}
-                  onClick={() => after && void run(() => backend.swapQuestions(code, question, after))}
-                >
-                  ▼
                 </button>
               </div>
             </li>

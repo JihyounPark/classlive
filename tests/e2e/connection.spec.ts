@@ -133,7 +133,7 @@ test('배포로 사라진 파일을 찾으면 한 번만 새로고침하고, 그
   await page.context().route(/assets\/HostPage.*\.js/, (route) => route.fulfill({ status: 404 }));
   await page.getByRole('link', { name: '선생님 화면 열기' }).click();
   await expect(page.getByText('화면을 불러오지 못했습니다')).toBeVisible();
-  expect(loads).toBe(2);
+  await expect.poll(() => loads).toBe(2);
   await page.context().unroute(/assets\/HostPage.*\.js/);
   await page.getByRole('button', { name: '다시 열기' }).click();
   await expect(page.getByRole('button', { name: '구글로 로그인' })).toBeVisible();
