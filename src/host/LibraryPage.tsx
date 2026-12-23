@@ -1,11 +1,13 @@
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useRef, useState } from 'react';
 import { backend, type LibraryQuestion, type QuestionGroup } from '../data';
 import { useLibrary } from '../data/hooks';
-import { Brand } from './Brand';
+import { useWide } from '../ui/useMedia';
+import { secondsText } from '../ui/time';
 import { PRIMARY, SECONDARY, SMALL } from './buttons';
 import { ConfirmDelete } from './ConfirmDelete';
+import { Dialog } from './Dialog';
 import { GroupForm } from './GroupForm';
+import { HostHeader } from './HostHeader';
 import { optionSummary, TYPE_NAMES } from './question-types';
 import { QuestionForm } from './QuestionForm';
 import { ViewSwitch } from './ViewSwitch';
@@ -14,6 +16,9 @@ const TABS = [
   { value: 'questions', label: '문제' },
   { value: 'groups', label: '문제 그룹' },
 ] as const;
+/** 목록에 함께 적는 유형과 풀이 시간 */
+const kind = ({ type, seconds }: LibraryQuestion) =>
+  TYPE_NAMES[type] + (seconds === null ? '' : ` · ${secondsText(seconds)}`);
 const CARD = 'rounded-2xl border border-line bg-surface p-4';
 
 type Deleting =
@@ -28,6 +33,16 @@ export function LibraryPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Deleting | null>(null);
   const [notice, setNotice] = useState('');
+  /** 새 그룹을 저장할 때마다 입력란을 비운다. */
+  const [saves, setSaves] = useState(0);
+  const wide = useWide();
+  const dirty = useRef(false);
+  const onDirty = (next: boolean) => {
+    dirty.current = next;
+  };
+  /** 쓰던 내용을 버려도 되는지 묻는 동안, 하려던 일 */
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const guard = (action: () => void) => (dirty.current ? setLeaving(() => action) : action());
 
   function edit(id: string | null, message = '') {
     setEditing(id);
@@ -36,7 +51,7 @@ export function LibraryPage() {
 
   const actions = (id: string, name: string, target: Deleting) => (
     <div className="mt-3 flex flex-wrap gap-2">
-      <button type="button" className={SMALL} aria-label={`${name} 고치기`} onClick={() => edit(id)}>
+      <button type="button" className={SMALL} aria-label={`${name} 고치기`} onClick={() => guard(() => edit(id))}>
         고치기
       </button>
       <button
@@ -55,6 +70,7 @@ export function LibraryPage() {
       <>
         {editing === 'new' ? (
           <QuestionForm
+            onDirty={onDirty}
             onSave={async (draft) => {
               await backend.saveLibraryQuestion(draft);
               setNotice('저장했습니다. 다음 문제를 이어서 쓸 수 있습니다.');
@@ -78,6 +94,7 @@ export function LibraryPage() {
               {editing === question.id ? (
                 <QuestionForm
                   question={question}
+                  onDirty={onDirty}
                   onSave={async (draft) => {
                     await backend.saveLibraryQuestion(draft, question.id);
                     edit(null, '고쳤습니다. 이미 만든 방의 문제는 바뀌지 않습니다.');
@@ -86,7 +103,7 @@ export function LibraryPage() {
                 />
               ) : (
                 <>
-                  <p className="text-base font-semibold text-ink-soft">{TYPE_NAMES[question.type]}</p>
+                  <p className="text-base font-semibold text-ink-soft">{kind(question)}</p>
                   <p className="mt-1 text-xl font-bold">{question.text}</p>
                   {question.type === 'choice' && (
                     <p className="mt-1 text-base text-ink-soft">{optionSummary(question)}</p>
@@ -106,6 +123,7 @@ export function LibraryPage() {
       <GroupForm
         group={group}
         questions={questions}
+        onDirty={onDirty}
         onSave={async (saved) => {
           await backend.saveGroup(saved, group?.id);
           edit(null, '그룹을 저장했습니다. 문제 내기에서 고를 수 있습니다.');
@@ -165,26 +183,21 @@ export function LibraryPage() {
     );
   }
 
-  return (
-    <main className="mx-auto min-h-dvh max-w-3xl px-5 py-6">
-      <div className="flex items-center justify-between gap-4">
-        <Brand />
-        <Link to="/host/rooms" className={`${SECONDARY} flex shrink-0 items-center`}>
-          문제 내기로 가기
-        </Link>
-      </div>
-      <div className="mt-6 mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold">문제 만들기</h1>
-        <ViewSwitch
-          label="목록"
-          options={TABS}
-          value={tab}
-          onChange={(next) => {
-            setTab(next);
-            edit(null);
-          }}
-        />
-      </div>
+  const tabs = (
+    <ViewSwitch
+      label="목록"
+      options={TABS}
+      value={tab}
+      onChange={(next) =>
+        guard(() => {
+          setTab(next);
+          edit(null);
+        })
+      }
+    />
+  );
+  const status = (
+    <>
       {failed && (
         <p role="alert" className="mb-3 text-lg font-semibold text-danger">
           문제를 읽지 못했습니다. 화면을 새로고침해 주세요.
@@ -196,8 +209,10 @@ export function LibraryPage() {
         </p>
       )}
       {!library && !failed && <p className="text-lg text-ink-soft">불러오는 중</p>}
-      {library && (tab === 'questions' ? questionList(library) : groupList(library))}
-
+    </>
+  );
+  const dialogs = (
+    <>
       {deleting?.kind === 'question' && (
         <ConfirmDelete
           title="이 문제를 지울까요?"
@@ -205,7 +220,10 @@ export function LibraryPage() {
           describe={() =>
             `"${deleting.question.text}" 문제가 목록과 문제 그룹에서 지워집니다. 이미 만든 방의 문제와 답은 그대로입니다.`
           }
-          onConfirm={() => backend.deleteLibraryQuestion(deleting.question.id)}
+          onConfirm={async () => {
+            await backend.deleteLibraryQuestion(deleting.question.id);
+            if (editing === deleting.question.id) edit(null);
+          }}
           onClose={() => setDeleting(null)}
         />
       )}
@@ -214,10 +232,154 @@ export function LibraryPage() {
           title="이 그룹을 지울까요?"
           confirm="그룹 지우기"
           describe={() => `"${deleting.group.title}" 그룹이 지워집니다. 안에 든 문제는 남습니다.`}
-          onConfirm={() => backend.deleteGroup(deleting.group.id)}
+          onConfirm={async () => {
+            await backend.deleteGroup(deleting.group.id);
+            if (editing === deleting.group.id) edit(null);
+          }}
           onClose={() => setDeleting(null)}
         />
       )}
-    </main>
+      {leaving && (
+        <Dialog label="저장하지 않은 내용" onClose={() => setLeaving(null)}>
+          <h2 className="text-2xl font-bold">저장하지 않은 내용이 있습니다</h2>
+          <p className="mt-3 text-lg">다른 것을 열면 지금 쓰던 내용이 사라집니다.</p>
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <button
+              type="button"
+              className={SECONDARY}
+              onClick={() => {
+                leaving();
+                setLeaving(null);
+              }}
+            >
+              버리고 열기
+            </button>
+            <button type="button" className={PRIMARY} onClick={() => setLeaving(null)}>
+              계속 쓰기
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+
+  if (!wide) {
+    return (
+      <div className="min-h-dvh">
+        <HostHeader page="questions" />
+        <main className="mx-auto max-w-3xl px-5 py-3">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-3xl font-bold">문제 만들기</h1>
+            {tabs}
+          </div>
+          {status}
+          {library && (tab === 'questions' ? questionList(library) : groupList(library))}
+          {dialogs}
+        </main>
+      </div>
+    );
+  }
+
+  // PC: 왼쪽 목록에서 고르고 가운데에서 고친다. 고른 것이 없으면 새로 쓴다.
+  const { questions = [], groups = [] } = library ?? {};
+  const isGroup = tab === 'groups';
+  const question = questions.find(({ id }) => id === editing);
+  const group = groups.find(({ id }) => id === editing);
+  const rows = isGroup
+    ? groups.map(({ id, title, questionIds }) => ({ id, name: title, note: `문제 ${questionIds.length}개` }))
+    : questions.map((item) => ({ id: item.id, name: item.text, note: kind(item) }));
+  const remove = (label: string, target: Deleting) => (
+    <button
+      type="button"
+      className={`${SECONDARY} ml-auto px-5 text-danger`}
+      onClick={() => setDeleting(target)}
+    >
+      {label}
+    </button>
+  );
+  const pane = isGroup ? (
+    questions.length === 0 ? (
+      <p className="text-lg text-ink-soft">
+        그룹은 만들어 둔 문제를 묶은 것입니다. 문제 탭에서 문제를 먼저 써 주세요.
+      </p>
+    ) : (
+      <GroupForm
+        key={`${group?.id ?? 'new'}:${saves}`}
+        group={group}
+        questions={questions}
+        onDirty={onDirty}
+        onSave={async (saved) => {
+          await backend.saveGroup(saved, group?.id);
+          setSaves(saves + 1);
+          edit(null, '그룹을 저장했습니다. 문제 내기에서 고를 수 있습니다.');
+        }}
+        onCancel={group && (() => guard(() => edit(null)))}
+        extra={group && remove('이 그룹 삭제', { kind: 'group', group })}
+      />
+    )
+  ) : (
+    <QuestionForm
+      key={question?.id ?? 'new'}
+      question={question}
+      preview
+      onDirty={onDirty}
+      onSave={async (draft) => {
+        await backend.saveLibraryQuestion(draft, question?.id);
+        edit(
+          null,
+          question
+            ? '고쳤습니다. 이미 만든 방의 문제는 바뀌지 않습니다.'
+            : '저장했습니다. 다음 문제를 이어서 쓸 수 있습니다.',
+        );
+      }}
+      onCancel={question && (() => guard(() => edit(null)))}
+      extra={question && remove('이 문제 삭제', { kind: 'question', question })}
+    />
+  );
+
+  return (
+    <div className="flex h-dvh flex-col">
+      <HostHeader page="questions" />
+      <main className="grid min-h-0 flex-1 grid-cols-[clamp(17rem,24vw,24rem)_minmax(0,1fr)]">
+        <h1 className="sr-only">문제 만들기</h1>
+        <section className="flex min-h-0 flex-col border-r border-line bg-surface p-5">
+          {tabs}
+          <button type="button" className={`${PRIMARY} mt-3`} onClick={() => guard(() => edit(null))}>
+            {isGroup ? '새 그룹 만들기' : '새 문제 쓰기'}
+          </button>
+          <h2 className="mt-4 text-lg font-semibold text-ink-soft">
+            {isGroup ? `만들어 둔 그룹 ${groups.length}개` : `만들어 둔 문제 ${questions.length}개`}
+          </h2>
+          <ul
+            aria-label={isGroup ? '만들어 둔 그룹' : '만들어 둔 문제'}
+            className="-mx-2 mt-2 grid min-h-0 flex-1 auto-rows-max grid-cols-1 gap-2 overflow-y-auto px-2 py-1"
+          >
+            {rows.map(({ id, name, note }) => (
+              <li key={id}>
+                <button
+                  type="button"
+                  aria-current={id === editing}
+                  onClick={() => id !== editing && guard(() => edit(id))}
+                  className="w-full rounded-xl border-2 border-line bg-surface px-4 py-2.5 text-left hover:bg-accent-wash aria-[current=true]:border-accent aria-[current=true]:bg-accent-wash"
+                >
+                  <span className="block text-base text-ink-soft">{note}</span>
+                  <span className="line-clamp-3 text-lg leading-snug font-bold">{name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="min-h-0 min-w-0 overflow-y-auto px-7 py-5">
+          <div className="mx-auto max-w-[80rem]">
+            <h2 className="mb-4 text-3xl font-bold">
+              {isGroup ? (group ? '그룹 고치기' : '새 그룹') : question ? '문제 고치기' : '새 문제'}
+            </h2>
+            {status}
+            {library && pane}
+          </div>
+        </section>
+        {dialogs}
+      </main>
+    </div>
   );
 }

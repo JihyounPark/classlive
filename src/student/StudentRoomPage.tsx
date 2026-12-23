@@ -1,11 +1,17 @@
+import { useEffect, useRef } from 'react';
 import { Link, useParams } from 'react-router';
-import type { RoomState } from '../data';
+import { backend, type Entry, type RoomState } from '../data';
 import { useRoom } from '../data/hooks';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { Message } from '../ui/Message';
 import { RoomProblem } from '../ui/RoomProblem';
 import { useOnline } from '../ui/useOnline';
 import { AnswerForm } from './AnswerForm';
+import { hasEntered, rememberEntry } from './entered';
+
+/** 입장을 마감한 뒤에는 먼저 들어온 휴대폰만 계속 쓴다. */
+const mayEnter = (code: string, entry: Entry) =>
+  entry === 'open' || (entry === 'locked' && hasEntered(code));
 
 export function StudentRoomPage() {
   const { code = '' } = useParams();
@@ -20,6 +26,25 @@ export function StudentRoomPage() {
 
 function StudentRoom({ code, state }: { code: string; state: RoomState }) {
   const online = useOnline();
+  const room = state.status === 'ready' ? state.room : null;
+  const connected = online && state.status === 'ready' && !state.stale;
+  const entered = room !== null && mayEnter(code, room.entry);
+  useEffect(() => {
+    if (entered) rememberEntry(code);
+  }, [entered, code]);
+
+  // 답을 모두 지운 뒤에는(clearedAt) 아직 있는 학생을 다시 센다. 세지 못해도 답하는 데는 지장이 없다.
+  const counting = connected && entered && room.lobby;
+  const clearedAt = room?.clearedAt;
+  const marked = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    // 문제가 끝날 때마다 다시 적지 않는다.
+    if (!counting || marked.current === clearedAt) return;
+    marked.current = clearedAt;
+    backend.markJoined(code).catch(() => {
+      marked.current = undefined;
+    });
+  }, [counting, clearedAt, code]);
 
   if (state.status === 'loading') return <Message title="들어가는 중" />;
   if (state.status === 'offline' || state.status === 'error') {
@@ -40,7 +65,23 @@ function StudentRoom({ code, state }: { code: string; state: RoomState }) {
     );
   }
 
-  const { room, stale } = state;
+  if (!room) return null;
+  if (room.entry === 'ended') {
+    return (
+      <Message title="끝난 퀴즈입니다">
+        <p className="text-lg text-ink-soft">{room.title} 수업의 퀴즈가 끝났습니다. 참여해 주셔서 고맙습니다.</p>
+      </Message>
+    );
+  }
+  if (!entered) {
+    return (
+      <Message title="입장이 마감되었습니다">
+        <p className="text-lg text-balance text-ink-soft">
+          들어오려면 선생님께 말씀해 주세요. 입장을 다시 열면 이 화면이 저절로 바뀝니다.
+        </p>
+      </Message>
+    );
+  }
   if (!room.live) {
     return (
       <Message title="곧 문제가 시작됩니다">
@@ -70,7 +111,7 @@ function StudentRoom({ code, state }: { code: string; state: RoomState }) {
       key={room.live.questionId}
       room={room}
       live={room.live}
-      connected={online && !stale}
+      connected={connected}
     />
   );
 }

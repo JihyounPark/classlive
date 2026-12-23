@@ -1,4 +1,6 @@
-import type { AnswerState, AnswerValue, LiveQuestion, Room, RoomBackend, RoomState, SavedQuestion } from '../data';
+import type { AnswerValue, LiveQuestion, Room, RoomBackend, RoomState, SavedQuestion } from '../data';
+import { startTimer } from '../data/clock';
+import { answersId } from '../data/types';
 import { answerer, normal } from './answers';
 
 export const STUDENTS = 50;
@@ -26,13 +28,15 @@ export function cell<T>(value: T) {
 }
 
 /** 다른 창에 그대로 비춰 보일 수 있는 지금 상태 */
-export interface Snapshot extends AnswerState {
+export interface Snapshot {
   live: LiveQuestion | null;
-  hidden: string[];
+  present: number;
+  /** 지금 문제의 답. 다시 투표했으면 처음 답도 함께 있다. */
+  answers: Record<string, AnswerValue[]>;
+  hidden: Record<string, string[]>;
 }
 
 export interface Simulation extends RoomBackend {
-  watchJoined(onChange: (count: number) => void): () => void;
   watchSnapshot(onChange: (snapshot: Snapshot) => void): () => void;
   stop(): void;
 }
@@ -40,7 +44,7 @@ export interface Simulation extends RoomBackend {
 /** 이 브라우저 안에서만 움직이는 방. DB를 읽거나 쓰지 않으므로 실제 결과와 섞이지 않는다. */
 export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation {
   const live = cell<LiveQuestion | null>(null);
-  const questions = cell(saved.map((question) => ({ ...question, asked: false })));
+  const questions = cell(saved.map((question) => ({ ...question, asked: false, revoted: false })));
   const joined = cell(0);
   /** 문제마다 가상 학생이 낸 답. 끝낸 뒤에 모아 보기 위해 남겨 둔다. */
   const answers = cell<Record<string, Map<number, AnswerValue>>>({});
@@ -55,11 +59,12 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
 
   const snapshot = (): Snapshot => {
     const current = live.get();
+    const places = current ? [current.baseId, current.questionId] : [];
     return {
       live: current,
-      hidden: (current && hidden.get()[current.questionId]) ?? [],
-      values: current ? [...answersTo(current.questionId).values()] : [],
       present: joined.get(),
+      answers: Object.fromEntries(places.map((id) => [id, [...answersTo(id).values()]])),
+      hidden: Object.fromEntries(places.map((id) => [id, hidden.get()[id] ?? []])),
     };
   };
 
@@ -84,7 +89,7 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
   }
 
   return {
-    watchJoined: joined.watch,
+    watchJoined: (_code, onChange) => joined.watch(onChange),
     watchSnapshot(onChange) {
       const send = () => onChange(snapshot());
       const stops = [live.watch(send), answers.watch(send), hidden.watch(send), joined.watch(send)];
@@ -115,19 +120,41 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
     async showAllWords(_code, questionId) {
       hidden.set({ ...hidden.get(), [questionId]: [] });
     },
-    async startQuestion(_code, question, showResult) {
-      const { id: questionId, type, text, options } = question;
-      answer = answerer(question);
+    async startQuestion(_code, question, { showResult, once, round = 1 }) {
+      const { id: baseId, type, text, options, seconds } = question;
+      const questionId = answersId(baseId, round);
+      answer = answerer(question, Math.random, round);
       answers.set({ ...answers.get(), [questionId]: new Map() });
       questions.set(
-        questions.get().map((old) => (old.id === questionId ? { ...old, asked: true } : old)),
+        questions.get().map((old) =>
+          old.id === baseId ? { ...old, asked: true, revoted: old.revoted || round === 2 } : old,
+        ),
       );
-      live.set({ questionId, type, text, options, open: true, showResult, review: false, answer: null });
+      live.set({
+        ...{ questionId, baseId, round, type, text, options, showResult, once },
+        open: true,
+        review: false,
+        answer: null,
+        shown: 'both',
+        qr: false,
+        timer: startTimer(seconds),
+      });
       collect(questionId);
     },
-    async reviewQuestion(_code, { id: questionId, type, text, options }) {
+    async reviewQuestion(_code, { id: baseId, type, text, options, revoted }) {
       cancelAnswers();
-      live.set({ questionId, type, text, options, open: false, showResult: true, review: true, answer: null });
+      const round = revoted ? 2 : 1;
+      live.set({
+        ...{ questionId: answersId(baseId, round), baseId, round, type, text, options },
+        open: false,
+        showResult: true,
+        review: true,
+        answer: null,
+        once: false,
+        shown: 'both',
+        qr: false,
+        timer: null,
+      });
     },
     async updateLive(_code, change) {
       const current = live.get();

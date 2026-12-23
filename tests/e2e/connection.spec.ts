@@ -17,7 +17,7 @@ async function start(browser: Browser) {
   await host.getByLabel('방 이름').fill('연결 시험');
   await host.getByRole('button', { name: '방 만들기' }).click();
   await host.getByRole('link', { name: '문제 넣기' }).click();
-  const code = host.url().match(/\d{4}(?=\/edit)/)![0];
+  const code = host.url().match(/\d{6}(?=\/edit)/)![0];
   await host.getByLabel('문제', { exact: true }).fill('들리나요?');
   await host.getByLabel('보기 1').fill('네');
   await host.getByLabel('보기 2').fill('아니요');
@@ -52,14 +52,14 @@ test('끊긴 동안 마감되면 답이 저장되지 않았다고 알린다', as
   await expect(phone.getByText(LOST)).toBeVisible();
   await pick(phone, '네');
   await phone.getByRole('button', { name: '제출하기' }).click();
-  await host.getByRole('button', { name: '답변 마감' }).click();
+  await host.getByRole('button', { name: '지금 마감' }).click();
   await expect(host.getByText('마감', { exact: true })).toBeVisible();
   await phone.context().setOffline(false);
   await expect(phone.getByText('답변이 마감되었습니다')).toBeVisible({ timeout: 20_000 });
   await expect(phone.getByText('마감된 뒤에 도착해 저장되지 않았습니다.')).toBeVisible();
   await expect(host.getByTestId('answer-count')).toHaveText('0');
-  // 다시 받으면 고른 답을 바로 낼 수 있다.
-  await host.getByRole('button', { name: '다시 받기' }).click();
+  // 마감을 취소하면 고른 답을 바로 낼 수 있다.
+  await host.getByRole('button', { name: '마감 취소' }).click();
   await phone.getByRole('button', { name: '제출하기' }).click();
   await expect(host.getByTestId('answer-count')).toHaveText('1');
 });
@@ -72,7 +72,7 @@ test('교수 화면이 끊겨도 보던 통계가 남고, 이어지면 밀린 �
   await pick(phone, '네');
   await phone.getByRole('button', { name: '제출하기' }).click();
   await expect(phone.getByRole('button', { name: '제출됨' })).toBeVisible();
-  await host.getByRole('button', { name: '답변 마감' }).click();
+  await host.getByRole('button', { name: '지금 마감' }).click();
   await host.context().setOffline(false);
   await expect(host.getByTestId('answer-count')).toHaveText('1', { timeout: 20_000 });
   await expect(phone.getByText('답변이 마감되었습니다')).toBeVisible({ timeout: 20_000 });
@@ -96,7 +96,7 @@ test('휴대폰을 오래 껐다 켜면 바로 새로 연결하고, 막혀 있�
   });
   await expect(phone.getByText(LOST)).toBeVisible();
   await expect(phone.getByRole('heading', { name: '들리나요?' })).toBeVisible();
-  await host.getByRole('button', { name: '답변 마감' }).click();
+  await host.getByRole('button', { name: '지금 마감' }).click();
   await phone.context().unroute(/google\.firestore/);
   await expect(phone.getByText('답변이 마감되었습니다')).toBeVisible({ timeout: 25_000 });
   await expect(phone.getByText(LOST)).toHaveCount(0);

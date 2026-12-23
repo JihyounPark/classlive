@@ -6,6 +6,7 @@ import { Brand } from './Brand';
 import { SECONDARY, SMALL } from './buttons';
 import { ConfirmDelete } from './ConfirmDelete';
 import { ImportDialog } from './ImportDialog';
+import { secondsText } from '../ui/time';
 import { optionSummary, TYPE_NAMES } from './question-types';
 import { QuestionForm } from './QuestionForm';
 import { readScreenStats } from './useScreenStats';
@@ -29,11 +30,16 @@ export function Editor({ room }: { room: Room }) {
   const [notice, setNotice] = useState<{ at: 'list' | 'form'; text: string } | null>(null);
   const { busy, error, run } = useAction();
   const navigate = useNavigate();
+  // 끝낸 방에서 시작하면 학생에게 보이지 않는다.
+  const ended = room.entry === 'ended';
   const target = questions?.find((question) => question.id === editing);
 
   const start = (question: SavedQuestion) =>
     void run(async () => {
-      await backend.startQuestion(code, question, readScreenStats());
+      await backend.startQuestion(code, question, {
+        showResult: readScreenStats(),
+        once: room.settings.once,
+      });
       navigate(`/host/${code}`);
     });
 
@@ -71,7 +77,7 @@ export function Editor({ room }: { room: Room }) {
     });
 
   return (
-    <main className="mx-auto min-h-dvh max-w-3xl px-5 py-6">
+    <main className="mx-auto min-h-dvh max-w-[90rem] px-5 py-4 lg:px-7">
       <Brand />
       <div className="flex items-center justify-between gap-4">
         <p className="min-w-0 text-xl font-bold">
@@ -82,7 +88,14 @@ export function Editor({ room }: { room: Room }) {
         </Link>
       </div>
 
-      <h1 className="mt-6 text-3xl font-bold">문제 목록</h1>
+      <div className="mt-4 grid grid-cols-1 items-start gap-x-8 lg:grid-cols-2">
+      <section className="min-w-0">
+      <h1 className="text-3xl font-bold">문제 목록</h1>
+      {ended && (
+        <p className="mt-2 text-lg font-semibold text-danger">
+          끝난 방입니다. 문제를 내려면 입장 화면에서 방을 다시 열어 주세요.
+        </p>
+      )}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" className={SMALL} onClick={() => setImporting(true)}>
           만들어 둔 문제 가져오기
@@ -114,7 +127,9 @@ export function Editor({ room }: { room: Room }) {
               <div className="flex items-center gap-2">
                 <p className="text-base font-semibold mr-auto text-ink-soft">
                   {index + 1}번 · {TYPE_NAMES[question.type]}
+                  {question.seconds !== null && ` · ${secondsText(question.seconds)}`}
                   {question.asked && ' · 낸 문제'}
+                  {question.revoted && ' · 다시 투표함'}
                 </p>
                 <button
                   type="button"
@@ -140,7 +155,7 @@ export function Editor({ room }: { room: Room }) {
                 <p className="mt-1 text-base text-ink-soft">{optionSummary(question)}</p>
               )}
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className={SMALL} disabled={busy} onClick={() => start(question)}>
+                <button type="button" className={SMALL} disabled={busy || ended} onClick={() => start(question)}>
                   {question.asked ? '다시 시작' : '시작'}
                 </button>
                 <button
@@ -167,7 +182,10 @@ export function Editor({ room }: { room: Room }) {
         })}
       </ol>
 
-      <div className="mt-8">
+      </section>
+
+      {/* PC에서는 목록을 내려도 쓰던 문제가 옆에 남는다. */}
+      <div className="mt-8 min-w-0 lg:sticky lg:top-4 lg:mt-0">
         <h2 className="mb-3 text-2xl font-bold">{target ? '문제 고치기' : '새 문제'}</h2>
         {notice?.at === 'form' && notice.text && (
           <p role="status" className="mb-3 text-lg font-semibold text-open">
@@ -180,8 +198,9 @@ export function Editor({ room }: { room: Room }) {
           question={target}
           onSave={save}
           onCancel={target && (() => finish(''))}
-          onStart={async (draft) => start(await backend.addQuestion(code, draft))}
+          onStart={ended ? undefined : async (draft) => start(await backend.addQuestion(code, draft))}
         />
+      </div>
       </div>
 
       <section className="mt-10 border-t border-line pt-6">

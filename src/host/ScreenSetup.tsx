@@ -10,32 +10,46 @@ const MODES = [
   { value: 'count', label: '문제와 인원만' },
   { value: 'stats', label: '실시간 통계도' },
 ] as const;
-const LINK =
-  'min-h-12 text-lg font-semibold text-accent-deep underline underline-offset-4';
+const LINK = 'min-h-12 text-lg font-semibold text-accent-deep underline underline-offset-4';
 
-/** 문제를 시작하기 전에 강의실 화면을 준비한다. */
-export function ScreenSetup({ room, practice = false }: { room: Room; practice?: boolean }) {
+/** 답을 받는 동안 강의실 화면에 통계까지 보일지 고른다. */
+export function StatsChoice() {
   const [stats, setStats] = useScreenStats();
-  const [help, setHelp] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <span className="text-lg font-semibold">강의실 화면에는</span>
+      <ViewSwitch
+        label="강의실 화면에 보일 것"
+        options={MODES}
+        value={stats ? 'stats' : 'count'}
+        onChange={(mode) => setStats(mode === 'stats')}
+      />
+    </div>
+  );
+}
+
+/** 연습을 시작하기 전에 강의실 화면을 준비한다. */
+export function ScreenSetup({ room }: { room: Room }) {
   return (
     <div className="flex flex-col items-center gap-1">
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-        <span className="text-lg font-semibold">강의실 화면에는</span>
-        <ViewSwitch
-          label="강의실 화면에 보일 것"
-          options={MODES}
-          value={stats ? 'stats' : 'count'}
-          onChange={(mode) => setStats(mode === 'stats')}
-        />
-      </div>
+      <StatsChoice />
       <div className="flex flex-wrap justify-center gap-x-6">
-        <ClassroomButton room={room} live={null} practice={practice} className={LINK}>
+        <ClassroomButton room={room} live={null} practice className={LINK}>
           강의실 화면 열기
         </ClassroomButton>
-        <button type="button" className={LINK} onClick={() => setHelp(true)}>
-          화면 나누는 방법
-        </button>
+        <ScreenHelp className={LINK} />
       </div>
+    </div>
+  );
+}
+
+export function ScreenHelp({ className }: { className: string }) {
+  const [help, setHelp] = useState(false);
+  return (
+    <>
+      <button type="button" className={className} onClick={() => setHelp(true)}>
+        화면 나누는 방법
+      </button>
       {help && (
         <Dialog label="화면 나누는 방법" onClose={() => setHelp(false)} className="max-w-2xl">
           <div className="text-left text-lg">
@@ -49,12 +63,12 @@ export function ScreenSetup({ room, practice = false }: { room: Room; practice?:
                 프로젝터를 연결하고 화면을 “확장”으로 바꿉니다. 윈도우는 윈도우 키와 P를 함께 누르고, 맥은
                 시스템 설정의 디스플레이에서 바꿉니다.
               </li>
-              <li>“강의실 화면 열기”를 누르고, 새 창을 프로젝터 쪽으로 끌어다 놓습니다.</li>
+              <li>“강의실 화면에 QR 띄우기”를 누르고, 새 창을 프로젝터 쪽으로 끌어다 놓습니다.</li>
               <li>새 창에서 “전체 화면”을 누릅니다.</li>
             </ol>
             <h3 className="mt-5 text-xl font-bold">프로젝터에 노트북과 똑같은 화면만 나올 때</h3>
             <ol className="mt-2 list-decimal space-y-1 pl-6">
-              <li>컴퓨터에서 이 방을 열고 “강의실 화면 열기”로 뜬 창만 보여 줍니다.</li>
+              <li>컴퓨터에서 이 방을 열고 “강의실 화면에 QR 띄우기”로 뜬 창만 보여 줍니다.</li>
               <li>휴대폰에서 같은 구글 계정으로 로그인해 이 방을 열고, 휴대폰으로 진행합니다.</li>
             </ol>
             <div className="mt-6 flex justify-end">
@@ -65,6 +79,6 @@ export function ScreenSetup({ room, practice = false }: { room: Room; practice?:
           </div>
         </Dialog>
       )}
-    </div>
+    </>
   );
 }

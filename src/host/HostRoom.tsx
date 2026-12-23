@@ -34,6 +34,13 @@ function RoomView({ code, view, state }: { code: string; view: View; state: Room
     if (ready) backend.rememberRoom(code).catch(() => {});
   }, [ready, code]);
 
+  // 문제를 진행하지 않는 동안 입장한 학생을 센다. 강의실 화면은 보기만 한다.
+  const idle =
+    ready && !state.stale && view !== 'screen' && !state.room.live && !state.room.lobby && state.room.entry !== 'ended';
+  useEffect(() => {
+    if (idle) backend.openLobby(code).catch(() => {});
+  }, [idle, code]);
+
   if (state.status === 'loading') return <Message title="불러오는 중" />;
   if (state.status === 'offline' || state.status === 'error') {
     return <RoomProblem status={state.status} />;

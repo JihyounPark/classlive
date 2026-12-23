@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 
 export type ChoiceView = 'bar' | 'pie';
 const KEY = 'classlive:choice-view';
+/** 같은 창의 다른 차트에 알린다. storage 이벤트는 다른 창에만 간다. */
+const CHANGED = 'classlive:choice-view-changed';
 
 const read = (): ChoiceView => (localStorage.getItem(KEY) === 'pie' ? 'pie' : 'bar');
 
@@ -12,13 +14,17 @@ export function useChoiceView(): [ChoiceView, (view: ChoiceView) => void] {
   useEffect(() => {
     const follow = () => setView(read());
     addEventListener('storage', follow);
-    return () => removeEventListener('storage', follow);
+    addEventListener(CHANGED, follow);
+    return () => {
+      removeEventListener('storage', follow);
+      removeEventListener(CHANGED, follow);
+    };
   }, []);
   return [
     view,
     (next) => {
       localStorage.setItem(KEY, next);
-      setView(next);
+      dispatchEvent(new Event(CHANGED));
     },
   ];
 }

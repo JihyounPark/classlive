@@ -39,17 +39,16 @@ export function usePracticeMirror(code: string): Mirror | null {
   const [mirror, setMirror] = useState<Mirror | null>(null);
   useEffect(() => {
     const line = channel(code);
-    const state = cell<Snapshot>({ live: null, hidden: [], values: [], present: 0 });
+    const state = cell<Snapshot>({ live: null, present: 0, answers: {}, hidden: {} });
     const ignore = async () => {};
     const backend: RoomBackend = {
       watchOwnRoom: () => () => {},
       watchQuestions: () => () => {},
+      watchJoined: (_code, onChange) => state.watch(({ present }) => onChange(present)),
       watchAnswers: (_code, questionId, onChange) =>
-        state.watch(({ live, values, present }) =>
-          onChange({ values: live?.questionId === questionId ? values : [], present }),
-        ),
-      watchHiddenWords: (_code, _questionId, onChange) =>
-        state.watch(({ hidden }) => onChange(hidden)),
+        state.watch(({ answers, present }) => onChange({ values: answers[questionId] ?? [], present })),
+      watchHiddenWords: (_code, questionId, onChange) =>
+        state.watch(({ hidden }) => onChange(hidden[questionId] ?? [])),
       hideWord: ignore,
       showAllWords: ignore,
       startQuestion: ignore,

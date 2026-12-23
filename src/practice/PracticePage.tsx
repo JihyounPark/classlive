@@ -67,7 +67,7 @@ function Running({
     () => simulation.watchOwnRoom(code, (state) => state.status === 'ready' && setRoom(state.room)),
     [simulation, code],
   );
-  useEffect(() => simulation.watchJoined(setJoined), [simulation]);
+  useEffect(() => simulation.watchJoined(code, setJoined, () => {}), [simulation]);
   if (!room || !questions) return null;
 
   const { live } = room;
@@ -128,7 +128,11 @@ function Running({
           <button
             type="button"
             className={PRIMARY}
-            onClick={() => void simulation.startQuestion(code, next, readScreenStats())}
+            onClick={() =>
+              void simulation.startQuestion(code, next, {
+                showResult: readScreenStats(),
+                once: room.settings.once,
+              })}
           >
             {index + 1}번 문제 시작
           </button>
@@ -144,7 +148,7 @@ function Running({
           </button>
         )}
       </div>
-      <ScreenSetup room={room} practice />
+      <ScreenSetup room={room} />
       <p className="text-base text-ink-soft">연습한 내용은 실제 방에 저장되지 않습니다.</p>
       <p className="flex min-h-12 items-center text-lg">{leave}</p>
     </main>

@@ -1,11 +1,13 @@
-import type {
-  AnswerValue,
-  Library,
-  LiveQuestion,
-  QuestionBody,
-  QuestionDraft,
-  Room,
-  SavedQuestion,
+import {
+  answersId,
+  type AnswerValue,
+  type Library,
+  type LiveQuestion,
+  type QuestionBody,
+  type QuestionDraft,
+  type Room,
+  type SavedQuestion,
+  type Timer,
 } from '../types';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -25,6 +27,12 @@ function parseCorrect(value: unknown, { type, options }: QuestionBody): number |
   return type === 'choice' && typeof value === 'number' && options[value] !== undefined ? value : null;
 }
 
+const MAX_SECONDS = 3600;
+
+/** 풀이 시간이 생기기 전에 만든 문제는 제한이 없다. */
+const parseSeconds = (value: unknown): number | null =>
+  typeof value === 'number' && value > 0 && value <= MAX_SECONDS ? value : null;
+
 function parseDraft(data: Record<string, unknown>): QuestionDraft | null {
   const body = parseBody(data);
   if (!body) return null;
@@ -33,17 +41,42 @@ function parseDraft(data: Record<string, unknown>): QuestionDraft | null {
     ...body,
     answer: parseCorrect(data.answer, body),
     samples: samples.filter((sample) => typeof sample === 'string'),
+    seconds: parseSeconds(data.seconds),
   };
 }
 
-function parseLive(data: unknown): LiveQuestion | null {
+/** 시각을 쓴 컴퓨터의 시계가 이 기기보다 얼마나 빠른지(밀리초) */
+export type ClockShift = (writtenAt: number) => number;
+
+function parseTimer(data: unknown, shift: ClockShift): Timer | null {
+  if (!isRecord(data)) return null;
+  const { total, endsAt, left, at } = data;
+  if (typeof total !== 'number' || typeof left !== 'number') return null;
+  if (typeof endsAt !== 'number' || typeof at !== 'number') return { total, endsAt: null, left };
+  return { total, endsAt: endsAt - shift(at), left };
+}
+
+/** 문제 대신 두면 학생이 답 자리에 입장 표시를 남길 수 있다. 문제의 형식이 아니라 대기 상태로 읽힌다. */
+export const LOBBY = { questionId: 'lobby', open: true };
+
+function parseLive(data: unknown, shift: ClockShift): LiveQuestion | null {
   if (!isRecord(data)) return null;
   const { questionId, open, showResult } = data;
   if (typeof questionId !== 'string' || questionId === '') return null;
   const body = parseBody(data);
   if (!body) return null;
+  // 다시 투표한 답이 모이는 자리에서 처음 자리를 찾는다.
+  const suffix = answersId('', 2);
+  const round = questionId.endsWith(suffix) ? 2 : 1;
+  const { shown } = data;
   return {
     questionId,
+    baseId: round === 2 ? questionId.slice(0, -suffix.length) : questionId,
+    round,
+    shown: shown === 'first' || shown === 'second' ? shown : 'both',
+    once: data.once === true,
+    timer: parseTimer(data.timer, shift),
+    qr: data.qr === true,
     ...body,
     open: open === true,
     showResult: showResult === true,
@@ -57,7 +90,13 @@ export function parseQuestion(id: string, data: unknown): SavedQuestion | null {
   const draft = parseDraft(data);
   if (!draft) return null;
   const order = typeof data.order === 'number' ? data.order : 0;
-  return { id, order, ...draft, asked: typeof data.askedAt === 'number' };
+  return {
+    id,
+    order,
+    ...draft,
+    asked: typeof data.askedAt === 'number',
+    revoted: typeof data.revotedAt === 'number',
+  };
 }
 
 /** 보관함 문서를 종류별로 나누고 최근 것부터 놓는다. */
@@ -87,12 +126,17 @@ export function parseLibrary(docs: { id: string; data: unknown }[]): Library {
 }
 
 /** DB에서 읽은 값은 믿지 않고 형식을 확인한다. 문제가 깨져 있으면 대기 상태로 본다. */
-export function parseRoom(code: string, data: unknown): Room {
+export function parseRoom(code: string, data: unknown, shift: ClockShift = () => 0): Room {
   const room = isRecord(data) ? data : {};
+  const settings = isRecord(room.settings) ? room.settings : {};
   return {
     code,
     title: typeof room.title === 'string' ? room.title : '',
-    live: parseLive(room.live),
+    settings: { once: settings.once === true, auto: settings.auto === true },
+    entry: room.entry === 'locked' || room.entry === 'ended' ? room.entry : 'open',
+    clearedAt: typeof room.clearedAt === 'number' ? room.clearedAt : 0,
+    lobby: isRecord(room.live) && room.live.questionId === LOBBY.questionId,
+    live: parseLive(room.live, shift),
   };
 }
 

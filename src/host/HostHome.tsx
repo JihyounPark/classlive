@@ -7,7 +7,7 @@ const CARD =
 
 export function HostHome() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col px-5 py-6">
+    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col px-5 py-6">
       <div className="flex items-center justify-between">
         <Brand />
         <button

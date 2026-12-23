@@ -3,6 +3,8 @@ import { AnswerClosedError, backend, type AnswerValue, type LiveQuestion, type R
 import { useMyAnswer } from '../data/hooks';
 import { AppName } from '../ui/AppName';
 import { CorrectBadge } from '../ui/CorrectBadge';
+import { TimeBar } from '../ui/TimeBar';
+import { TimeText } from '../ui/TimeText';
 import { useLasting } from '../ui/useLasting';
 
 export function AnswerForm({
@@ -15,6 +17,9 @@ export function AnswerForm({
   connected: boolean;
 }) {
   const saved = useMyAnswer(room.code, live.questionId);
+  // 다시 투표할 때는 처음 낸 답을 옆에 표시해 준다.
+  const first = useMyAnswer(room.code, live.baseId);
+  const before = live.round === 2 ? first : null;
   const [draft, setDraft] = useState<AnswerValue | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +43,9 @@ export function AnswerForm({
   // 주관식은 앞뒤 공백을 뺀 글자를 보낸다.
   const value = typeof draft === 'string' ? draft.trim() : draft;
   const changed = value !== null && value !== '' && value !== saved;
-  const disabled = !live.open || sending || saved === undefined;
+  // 한 번만 낼 수 있으면 낸 뒤로는 바꾸지 못한다.
+  const locked = live.once && submitted;
+  const disabled = !live.open || sending || saved === undefined || locked;
 
   function pick(next: AnswerValue) {
     setDraft(next);
@@ -47,7 +54,7 @@ export function AnswerForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!changed || value === null || sending) return;
+    if (!changed || value === null || sending || locked) return;
     setSending(true);
     setError(null);
     try {
@@ -74,6 +81,7 @@ export function AnswerForm({
     }
     if (error) return error;
     if (!live.open) return submitted ? '표시된 답으로 제출되었습니다.' : '제출한 답이 없습니다.';
+    if (locked) return '제출되었습니다. 한 번 낸 답은 바꿀 수 없습니다.';
     if (submitted && !changed) return '제출되었습니다. 마감 전까지 바꿀 수 있습니다.';
     if (submitted) return '아직 바뀌지 않았습니다. 아래 버튼을 눌러 주세요.';
     if (value !== null && value !== '') return '아래 버튼을 눌러야 제출됩니다.';
@@ -83,7 +91,7 @@ export function AnswerForm({
   function input() {
     if (live.type === 'short') {
       return (
-        <div className="mt-7">
+        <div className="mt-5 min-[700px]:mt-0">
           <input
             aria-label="내 답"
             value={typeof selected === 'string' ? selected : ''}
@@ -103,7 +111,7 @@ export function AnswerForm({
     }
     if (live.type === 'scale') {
       return (
-        <div className="mt-7">
+        <div className="mt-5 min-[700px]:mt-0">
           <div role="radiogroup" aria-label="점수" className="grid grid-cols-5 gap-2">
             {[1, 2, 3, 4, 5].map((score) => (
               <button
@@ -118,6 +126,7 @@ export function AnswerForm({
                 }`}
               >
                 {score}
+                {score === before && <span className="block text-xs leading-none font-semibold">처음</span>}
               </button>
             ))}
           </div>
@@ -129,7 +138,7 @@ export function AnswerForm({
       );
     }
     return (
-      <div role="radiogroup" aria-label="보기" className="mt-7 grid gap-3">
+      <div role="radiogroup" aria-label="보기" className="mt-5 grid gap-3 min-[700px]:mt-0">
         {live.options.map((option, index) => {
           const active = selected === index;
           return (
@@ -154,7 +163,10 @@ export function AnswerForm({
                 {index + 1}
               </span>
               <span className="min-w-0">
-                {option}
+                {option}{' '}
+                {index === before && (
+                  <span className="ml-2 text-base font-semibold whitespace-nowrap text-ink-soft">처음 낸 답</span>
+                )}
                 {!live.open && index === live.answer && <CorrectBadge />}
               </span>
             </button>
@@ -164,21 +176,52 @@ export function AnswerForm({
     );
   }
 
+  const once = live.once && live.open;
   return (
-    <main className="mx-auto min-h-dvh max-w-md">
-      <form onSubmit={(event) => void submit(event)} className="flex min-h-dvh flex-col">
-      <div className="flex-1 px-5 pt-5 pb-8">
-        <AppName />
-        <p className="mt-4 text-base font-semibold text-ink-soft">
-          {room.title} · {room.code}번 방
-        </p>
-        <h1 className="mt-2 text-[1.75rem] leading-snug font-bold">{live.text}</h1>
-
-        {input()}
-        <p className="mt-6 text-sm text-ink-soft">참여 표시와 낸 답은 선생님이 삭제할 때까지 보관됩니다.</p>
-      </div>
-
-      <div className="sticky bottom-0 border-t border-line bg-surface px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <main className="min-h-dvh">
+      <form
+        onSubmit={(event) => void submit(event)}
+        className="mx-auto flex min-h-dvh max-w-md flex-col min-[700px]:max-w-none"
+      >
+        <header className="flex flex-wrap items-center justify-between gap-x-4 px-5 pt-4 min-[700px]:border-b min-[700px]:border-line min-[700px]:bg-surface min-[700px]:px-8 min-[700px]:py-3">
+          <AppName />
+          <p className="min-w-0 text-base font-semibold text-ink-soft">
+            {room.title} · {room.code}번 방
+          </p>
+        </header>
+        {/* 넓은 화면과 눕힌 휴대폰에서는 왼쪽에 문제, 오른쪽에 답을 둔다. */}
+        <div className="flex flex-1 flex-col min-[700px]:mx-auto min-[700px]:grid min-[700px]:w-full min-[700px]:max-w-6xl min-[700px]:grid-cols-2 min-[700px]:items-center min-[700px]:gap-x-12 min-[700px]:px-8">
+          <section className="px-5 pt-4 min-[700px]:sticky min-[700px]:top-0 min-[700px]:self-start min-[700px]:px-0 min-[700px]:py-6 min-[700px]:tall:self-center">
+            {live.open && live.timer && (
+              <div className="mb-4">
+                <p className="flex items-baseline justify-between gap-3 text-lg font-semibold text-ink-soft min-[700px]:justify-start">
+                  <span>남은 시간</span>
+                  <TimeText timer={live.timer} className="text-3xl min-[700px]:text-5xl" />
+                </p>
+                <TimeBar timer={live.timer} className="mt-1" />
+              </div>
+            )}
+            {live.round === 2 && live.open && (
+              <p className="mb-3 rounded-xl bg-accent-wash px-4 py-3 text-lg leading-snug font-semibold text-accent-deep">
+                두 번째 투표입니다. 이야기를 나눈 뒤 다시 골라 주세요.
+              </p>
+            )}
+            <h1 className="text-[1.75rem] leading-snug font-bold lg:text-4xl lg:leading-snug">{live.text}</h1>
+            {once && !submitted && (
+              <p className="mt-3 text-lg font-semibold text-ink-soft">답은 한 번만 낼 수 있습니다.</p>
+            )}
+          </section>
+          <div className="flex min-w-0 flex-1 flex-col min-[700px]:block min-[700px]:py-6">
+            <div className="flex-1 px-5 pb-8 min-[700px]:px-0 min-[700px]:pb-4">
+              {input()}
+              {typeof before === 'string' && (
+                <p className="mt-3 text-lg text-ink-soft">처음 낸 답: {before}</p>
+              )}
+              <p className="mt-5 text-sm text-ink-soft">
+                참여 표시와 낸 답은 선생님이 삭제할 때까지 보관됩니다.
+              </p>
+            </div>
+            <div className="sticky bottom-0 border-t border-line bg-surface px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] min-[700px]:rounded-2xl min-[700px]:border min-[700px]:pb-4 min-[700px]:tall:bottom-4">
         {!live.open && <p className="text-xl font-bold">답변이 마감되었습니다</p>}
         <p
           role="status"
@@ -195,7 +238,7 @@ export function AnswerForm({
         {live.open && (
           <button
             type="submit"
-            disabled={!changed || sending}
+            disabled={!changed || sending || locked}
             className={`mt-3 h-16 w-full rounded-2xl bg-accent text-xl font-bold text-white transition-colors active:bg-accent-deep ${
               submitted && !changed
                 ? 'disabled:bg-open-wash disabled:text-open'
@@ -215,7 +258,9 @@ export function AnswerForm({
                 : '제출하기'}
           </button>
         )}
-      </div>
+            </div>
+          </div>
+        </div>
       </form>
     </main>
   );

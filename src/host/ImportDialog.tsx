@@ -1,11 +1,10 @@
-import { useState } from 'react';
 import type { QuestionDraft } from '../data';
 import { useLibrary } from '../data/hooks';
 import { PRIMARY, SECONDARY } from './buttons';
 import { Dialog } from './Dialog';
-import { NO_PICKS, pickedQuestions } from './pick';
-import { QuestionPicker } from './QuestionPicker';
+import { GroupPicker, PickedRows } from './QuestionPicker';
 import { useAction } from './useAction';
+import { usePicks } from './usePicks';
 
 /** 이미 만든 방에 만들어 둔 문제를 더 넣는다. */
 export function ImportDialog({
@@ -16,14 +15,20 @@ export function ImportDialog({
   onClose: () => void;
 }) {
   const { library, failed } = useLibrary();
-  const [picks, setPicks] = useState(NO_PICKS);
+  const { picks, setPicks, times, setTime, picked } = usePicks(library);
   const { busy, error, run } = useAction();
-  const picked = library ? pickedQuestions(library, picks) : [];
 
   return (
-    <Dialog label="만들어 둔 문제 가져오기" onClose={() => !busy && onClose()} className="max-w-2xl">
+    <Dialog label="만들어 둔 문제 가져오기" onClose={() => !busy && onClose()} className="max-w-3xl">
       <h2 className="mb-4 text-2xl font-bold">만들어 둔 문제 가져오기</h2>
-      {library && <QuestionPicker library={library} picks={picks} onChange={setPicks} />}
+      {library && (
+        <div className="grid grid-cols-1 gap-4">
+          <GroupPicker library={library} picks={picks} onChange={setPicks} />
+          <div>
+            <PickedRows library={library} picks={picks} times={times} onChange={setPicks} onTime={setTime} />
+          </div>
+        </div>
+      )}
       {!library && !failed && <p className="text-lg text-ink-soft">불러오는 중</p>}
       <p role="alert" className="mt-2 text-lg font-semibold text-danger">
         {failed ? '문제를 읽지 못했습니다. 화면을 새로고침해 주세요.' : error}
