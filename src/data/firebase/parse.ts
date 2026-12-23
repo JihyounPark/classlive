@@ -47,6 +47,7 @@ function parseLive(data: unknown): LiveQuestion | null {
     ...body,
     open: open === true,
     showResult: showResult === true,
+    review: data.review === true,
     answer: parseCorrect(data.answer, body),
   };
 }

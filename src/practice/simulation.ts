@@ -42,10 +42,9 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
   const live = cell<LiveQuestion | null>(null);
   const questions = cell(saved.map((question) => ({ ...question, asked: false })));
   const joined = cell(0);
-  const answers = cell<{ questionId: string; values: Map<number, AnswerValue> }>({
-    questionId: '',
-    values: new Map(),
-  });
+  /** 문제마다 가상 학생이 낸 답. 끝낸 뒤에 모아 보기 위해 남겨 둔다. */
+  const answers = cell<Record<string, Map<number, AnswerValue>>>({});
+  const answersTo = (questionId: string) => answers.get()[questionId] ?? new Map<number, AnswerValue>();
   const hidden = cell<Record<string, string[]>>({});
   let pending: ReturnType<typeof setTimeout>[] = [];
   let answer: () => AnswerValue = () => 0;
@@ -59,7 +58,7 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
     return {
       live: current,
       hidden: (current && hidden.get()[current.questionId]) ?? [],
-      values: [...answers.get().values.values()],
+      values: current ? [...answersTo(current.questionId).values()] : [],
       present: joined.get(),
     };
   };
@@ -70,16 +69,16 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
   }
 
   /** 아직 답하지 않은 학생이 저마다의 속도로 답한다. */
-  function collect() {
+  function collect(questionId: string) {
     cancelAnswers();
-    const { questionId, values } = answers.get();
+    const values = answersTo(questionId);
     pending = joinAt.flatMap((at, student) => {
       if (values.has(student)) return [];
       const thinking = Math.max(ANSWER_MIN_MS, normal(ANSWER_MEAN_MS, ANSWER_DEVIATION_MS));
       const wait = Math.max(0, at - Date.now()) + thinking;
       return setTimeout(() => {
-        const next = new Map(answers.get().values).set(student, answer());
-        answers.set({ questionId, values: next });
+        const next = new Map(answersTo(questionId)).set(student, answer());
+        answers.set({ ...answers.get(), [questionId]: next });
       }, wait);
     });
   }
@@ -100,8 +99,7 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
       live.watch((value) => onChange({ status: 'ready', room: { ...room, live: value } })),
     watchAnswers(_code, questionId, onChange) {
       const send = () => {
-        const { questionId: current, values } = answers.get();
-        onChange({ values: current === questionId ? [...values.values()] : [], present: joined.get() });
+        onChange({ values: [...answersTo(questionId).values()], present: joined.get() });
       };
       const stops = [answers.watch(send), joined.watch(send)];
       return () => stops.forEach((stop) => stop());
@@ -120,18 +118,22 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
     async startQuestion(_code, question, showResult) {
       const { id: questionId, type, text, options } = question;
       answer = answerer(question);
-      answers.set({ questionId, values: new Map() });
+      answers.set({ ...answers.get(), [questionId]: new Map() });
       questions.set(
         questions.get().map((old) => (old.id === questionId ? { ...old, asked: true } : old)),
       );
-      live.set({ questionId, type, text, options, open: true, showResult, answer: null });
-      collect();
+      live.set({ questionId, type, text, options, open: true, showResult, review: false, answer: null });
+      collect(questionId);
+    },
+    async reviewQuestion(_code, { id: questionId, type, text, options }) {
+      cancelAnswers();
+      live.set({ questionId, type, text, options, open: false, showResult: true, review: true, answer: null });
     },
     async updateLive(_code, change) {
       const current = live.get();
       if (!current) return;
       live.set({ ...current, ...change });
-      if (change.open === true) collect();
+      if (change.open === true) collect(current.questionId);
       if (change.open === false) cancelAnswers();
     },
     async endQuestion() {

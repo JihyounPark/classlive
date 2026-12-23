@@ -9,7 +9,7 @@ import { LibraryPage } from './LibraryPage';
 import { RoomsPage } from './RoomsPage';
 import { SignIn } from './SignIn';
 
-type View = 'home' | 'questions' | 'rooms' | 'room' | 'edit' | 'practice' | 'screen';
+type View = 'home' | 'questions' | 'rooms' | 'room' | 'results' | 'edit' | 'practice' | 'screen';
 
 export default function HostPage({ view }: { view: View }) {
   const { code = '' } = useParams();

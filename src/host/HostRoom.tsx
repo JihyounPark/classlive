@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Link, Navigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { backend, type RoomState } from '../data';
 import { useOwnRoom } from '../data/hooks';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
@@ -7,12 +7,13 @@ import { RoomProblem } from '../ui/RoomProblem';
 import { Message } from '../ui/Message';
 import { Classroom } from './Classroom';
 import { Editor } from './Editor';
+import { GroupResults } from './GroupResults';
 import { Lobby } from './Lobby';
 import { PracticePage } from '../practice/PracticePage';
 import { Stage } from './Stage';
 import { useWakeLock } from './useWakeLock';
 
-type View = 'room' | 'edit' | 'practice' | 'screen';
+type View = 'room' | 'results' | 'edit' | 'practice' | 'screen';
 
 export function HostRoom({ code, view }: { code: string; view: View }) {
   useWakeLock();
@@ -26,6 +27,7 @@ export function HostRoom({ code, view }: { code: string; view: View }) {
 }
 
 function RoomView({ code, view, state }: { code: string; view: View; state: RoomState }) {
+  const navigate = useNavigate();
   const ready = state.status === 'ready';
   useEffect(() => {
     // 목록에 올리지 못해도 방은 쓸 수 있고, 다음에 열 때 다시 올린다.
@@ -54,12 +56,26 @@ function RoomView({ code, view, state }: { code: string; view: View; state: Room
 
   const { room } = state;
   if (view === 'screen') return <Classroom room={room} />;
+  const results = `/host/${code}/results`;
+  if (view === 'results' && (!room.live || room.live.review)) {
+    return <GroupResults room={room} live={room.live} onLeave={() => void navigate(`/host/${code}`)} />;
+  }
+  // 결과를 띄워 둔 채 방을 다시 열면 모아 보던 화면으로 돌아간다.
+  if (room.live?.review) return <Navigate to={results} replace />;
   if (!room.live) {
     if (view === 'edit') return <Editor room={room} />;
     if (view === 'practice') return <PracticePage room={room} />;
     return <Lobby room={room} />;
   }
   // 진행 중인 문제가 있으면 편집이나 연습 대신 공유 화면으로 간다.
-  if (view !== 'room') return <Navigate to={`/host/${code}`} replace />;
-  return <Stage key={room.live.questionId} room={room} live={room.live} />;
+  // 그룹을 완료하는 순간에는 문제가 내려갈 때까지 잠깐 이 화면이 남는다.
+  if (view !== 'room' && view !== 'results') return <Navigate to={`/host/${code}`} replace />;
+  return (
+    <Stage
+      key={room.live.questionId}
+      room={room}
+      live={room.live}
+      onComplete={() => void navigate(results)}
+    />
+  );
 }

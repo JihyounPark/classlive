@@ -56,6 +56,8 @@ export interface LiveQuestion extends QuestionBody {
   open: boolean;
   /** 강의실 화면에도 통계를 보인다. 교수 화면에는 늘 보인다. */
   showResult: boolean;
+  /** 끝낸 문제의 결과를 다시 보여 주는 중이다. 답은 받지 않는다. */
+  review: boolean;
   /** 선생님이 정답을 공개한 뒤에만 들어 있다. 그 전에는 null이라 학생이 알 수 없다. */
   answer: number | null;
 }
@@ -171,6 +173,8 @@ export interface QuizBackend {
   swapQuestions(code: string, a: SavedQuestion, b: SavedQuestion): Promise<void>;
   /** 이 문제의 답을 받기 시작한다. showResult는 강의실 화면에도 통계를 보일지 정한다. */
   startQuestion(code: string, question: SavedQuestion, showResult: boolean): Promise<void>;
+  /** 끝낸 문제의 결과를 강의실 화면에 띄운다. 답은 받지 않는다. */
+  reviewQuestion(code: string, question: SavedQuestion): Promise<void>;
   /** 서버에 있는 답의 수. questionId가 없으면 방 전체를 센다. */
   countAnswers(code: string, questionId?: string): Promise<number>;
   /** 방의 답과 숨긴 단어를 모두 지운다. 문제는 남는다. */
@@ -195,6 +199,7 @@ export type RoomBackend = Pick<
   | 'showAllWords'
   | 'watchQuestions'
   | 'startQuestion'
+  | 'reviewQuestion'
   | 'updateLive'
   | 'endQuestion'
 >;

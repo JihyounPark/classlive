@@ -53,6 +53,7 @@ export function usePracticeMirror(code: string): Mirror | null {
       hideWord: ignore,
       showAllWords: ignore,
       startQuestion: ignore,
+      reviewQuestion: ignore,
       updateLive: ignore,
       endQuestion: ignore,
     };

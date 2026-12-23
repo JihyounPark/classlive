@@ -179,7 +179,8 @@ test('강의실 화면은 시작 전에 고른 대로 통계를 숨기거나 보
   await expect(screen.getByRole('heading', { name: '둘째 문제' })).toBeVisible();
   await expect(screen.getByText('%')).toHaveCount(0);
   await host.getByRole('button', { name: '답변 마감' }).click();
-  await host.getByRole('button', { name: '문제 끝내기' }).click();
+  await host.getByRole('button', { name: '그룹 완료' }).click();
+  await host.getByRole('button', { name: '입장 화면' }).click();
 
   // 보기만 한 학생은 받은 답으로 세지 않는다.
   await openEditor(host);
@@ -420,7 +421,8 @@ test('문제를 미리 써 두고 고치고 지우고 순서를 바꿔 차례로
   await answer(phone, 'X');
   await host.getByRole('button', { name: '답변 마감' }).click();
   await expect(host.getByRole('button', { name: /^다음 문제/ })).toHaveCount(0);
-  await host.getByRole('button', { name: '문제 끝내기' }).click();
+  await host.getByRole('button', { name: '그룹 완료' }).click();
+  await host.getByRole('button', { name: '입장 화면' }).click();
 
   // 보기를 바꾸면 받은 답이 지워진다고 먼저 묻는다.
   await openEditor(host);
@@ -737,4 +739,127 @@ test('휴대폰에서도 투표가 시작되면 통계가 바로 보인다', asy
   await preview.getByRole('button', { name: '교수 화면으로' }).click();
   await expect(preview).toHaveCount(0);
   await expect(page.getByTestId('answer-count')).toHaveText('50', { timeout: 15_000 });
+});
+
+test('그룹을 완료하면 결과를 모아 보고, 누른 것만 강의실 화면에 뜬다', async ({ browser }) => {
+  const host = await device(browser, SCREEN);
+  const code = await openRoom(host);
+  await openEditor(host);
+  await write(host, '첫 문제', OPTIONS);
+  await host.getByRole('button', { name: '1번을 정답으로' }).click();
+  await host.getByRole('button', { name: '목록에 저장' }).click();
+  await expect(host.getByRole('listitem')).toHaveCount(1);
+  await host.getByRole('button', { name: '주관식' }).click();
+  await host.getByLabel('문제', { exact: true }).fill('한 단어로?');
+  await host.getByRole('button', { name: '목록에 저장' }).click();
+  await expect(host.getByRole('listitem')).toHaveCount(2);
+  await host.getByRole('link', { name: '입장 화면' }).click();
+  const screen = await openScreen(host);
+  const joining = screen.getByRole('img', { name: `방 번호 ${code}` });
+  const phones = [await device(browser, PHONE), await device(browser, PHONE)] as [Page, Page];
+  for (const phone of phones) await phone.goto(`#/r/${code}`);
+
+  await host.getByRole('button', { name: '1번 문제 시작' }).click();
+  await Promise.all(phones.map((phone) => answer(phone, '조금 헷갈려요')));
+  await host.getByRole('button', { name: '답변 마감' }).click();
+  await expect(host.getByRole('button', { name: '그룹 완료' })).toHaveCount(0);
+  await host.getByRole('button', { name: '다음 문제 (2번)' }).click();
+  for (const [index, phone] of phones.entries()) {
+    await phone.getByLabel('내 답').fill(['재미있어요', '숨길 말'][index]!);
+    await phone.getByLabel('내 답').press('Enter');
+    await expect(phone.getByRole('button', { name: '제출됨' })).toBeVisible();
+  }
+  await host.getByRole('button', { name: /^숨길 말 1명/ }).click();
+  await expect(host.getByText('숨길 말')).toHaveCount(0);
+  await host.getByRole('button', { name: '답변 마감' }).click();
+  await host.getByRole('button', { name: '그룹 완료' }).click();
+
+  // 바둑판은 교수 화면에만 있고, 숨긴 답은 나오지 않는다.
+  const cards = host.getByRole('list', { name: '문제별 결과' });
+  const first = cards.getByRole('button', { name: '1. 첫 문제' });
+  const second = cards.getByRole('button', { name: '2. 한 단어로?' });
+  await expect(cards.getByText('100%')).toBeVisible();
+  await expect(cards.getByText('재미있어요')).toBeVisible();
+  await expect(host.getByText('숨길 말')).toHaveCount(0);
+  await expect(host.getByText(/정답/)).toHaveCount(0);
+  await expect(joining).toBeVisible();
+  await expect(phones[0].getByText('곧 문제가 시작됩니다')).toBeVisible();
+
+  await first.click();
+  await expect(screen.getByRole('heading', { name: '첫 문제' })).toBeVisible();
+  await expect(screen.getByText('%')).toHaveCount(4);
+  await expect(screen.getByText(/정답/)).toHaveCount(0);
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(phones[0].getByText('답변이 마감되었습니다')).toBeVisible();
+  await expect(phones[0].getByRole('radio', { name: '조금 헷갈려요' })).toBeChecked();
+  await host.getByRole('button', { name: '정답 보이기' }).click();
+  await expect(screen.getByText('✓ 정답')).toBeVisible();
+
+  // 바둑판에서 바로 다른 문제로 바꾸고, 새로고침해도 이어진다.
+  await second.click();
+  await expect(screen.getByRole('heading', { name: '한 단어로?' })).toBeVisible();
+  await expect(screen.getByText('재미있어요')).toBeVisible();
+  await expect(screen.getByText('숨길 말')).toHaveCount(0);
+  await host.reload();
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+
+  // 크게 보면서도 답을 숨길 수 있다.
+  await host.getByRole('button', { name: '크게 보기' }).click();
+  await host.getByRole('button', { name: /^재미있어요 1명/ }).click();
+  await expect(screen.getByText('재미있어요')).toHaveCount(0);
+  await host.getByRole('button', { name: '모든 결과 보기' }).click();
+  await expect(cards.getByText('보여 줄 답이 없습니다.')).toBeVisible();
+
+  await host.getByRole('button', { name: '강의실에서 내리기' }).click();
+  await expect(joining).toBeVisible();
+  await first.click();
+  await expect(screen.getByRole('heading', { name: '첫 문제' })).toBeVisible();
+  await host.getByRole('button', { name: '입장 화면' }).click();
+  await expect(joining).toBeVisible();
+  await host.getByRole('link', { name: '낸 문제 결과 모아 보기' }).click();
+  await expect(cards.getByRole('listitem').filter({ hasText: '첫 문제' })).toContainText('응답 2명');
+});
+
+test('연습에서도 휴대폰으로 결과를 모아 보고 강의실 화면을 미리 본다', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 480, height: 554 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  await openRoom(page);
+  await openEditor(page);
+  await save(page, '얼마나 이해했나요?', OPTIONS);
+  await save(page, '속도는 어땠나요?', ['빨라요', '알맞아요', '느려요']);
+  await page.getByRole('link', { name: '입장 화면' }).click();
+  await page.getByRole('link', { name: '가상 학생 50명으로 연습하기' }).click();
+  await page.getByRole('button', { name: '1번 문제 시작' }).click();
+  await expect(page.getByTestId('answer-count')).toHaveText('50', { timeout: 15_000 });
+  await page.getByRole('button', { name: '답변 마감' }).click();
+  await page.getByRole('button', { name: '다음 문제 (2번)' }).click();
+  await expect(page.getByTestId('answer-count')).toHaveText('50', { timeout: 15_000 });
+  await page.getByRole('button', { name: '답변 마감' }).click();
+  await page.getByRole('button', { name: '그룹 완료' }).click();
+  const cards = page.getByRole('list', { name: '문제별 결과' }).getByRole('listitem');
+  // 앞서 낸 문제의 결과도 남아 있고, 두 칸이 나란히 놓인다.
+  await expect(page.getByText('응답 50명')).toHaveCount(2);
+  const [left, right] = [
+    (await page.getByRole('button', { name: '1. 얼마나' }).boundingBox())!,
+    (await page.getByRole('button', { name: '2. 속도는' }).boundingBox())!,
+  ];
+  expect(right.x).toBeGreaterThan(left.x + left.width);
+  await expect(cards.first()).toBeVisible();
+  await expectNoSideScroll(page);
+
+  await page.getByRole('button', { name: '1. 얼마나' }).click();
+  await page.getByRole('button', { name: '강의실 화면', exact: true }).click();
+  const preview = page.getByRole('dialog', { name: '강의실 화면 미리 보기' });
+  await expect(preview.getByRole('heading', { name: '얼마나 이해했나요?' })).toBeVisible();
+  await expect(preview.getByText('%')).toHaveCount(4);
+  await preview.getByRole('button', { name: '교수 화면으로' }).click();
+  await expectNoSideScroll(page);
+  await page.setViewportSize(PHONE);
+  await expectNoSideScroll(page);
+  await page.getByRole('button', { name: '연습 화면' }).click();
+  await expect(page.getByText('모든 문제를 연습했습니다')).toBeVisible();
 });
