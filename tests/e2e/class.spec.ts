@@ -573,6 +573,7 @@ test('미리 만든 문제와 그룹을 골라 방을 만든다', async ({ brows
   await host.getByRole('button', { name: '내용 가리기' }).click();
   await expect(host.getByText(tag, { exact: false }).filter({ hasText: /하나|둘|셋/ })).toHaveCount(0);
   await host.getByRole('button', { name: '내용 보이기' }).click();
+  await host.getByLabel('기본틀 이름').fill(group);
   await host.getByRole('button', { name: '문제 3개로 방 만들기' }).click();
   await expect(host.getByRole('heading', { name: '문제 3개' })).toBeVisible();
   const code = codeOf(host);
@@ -772,6 +773,7 @@ test('그룹에서 일부를 빼고 순서를 바꿔 방을 만든다', async ({
   await host.getByRole('button', { name: '2번째 문제 위로' }).click();
   // 풀이 시간도 이 방에서만 바뀐다.
   await host.getByLabel('1번째 문제 풀이 시간').selectOption('1분');
+  await host.getByLabel('기본틀 이름').fill(`${tag} 방`);
   await host.getByRole('button', { name: '문제 2개로 방 만들기' }).click();
   await expect(host.getByRole('heading', { name: '문제 2개' })).toBeVisible();
   await openEditor(host);
@@ -1302,7 +1304,27 @@ test('투표 중에 잠깐 나갔다 오고, 종료하고 나간 방은 이어�
   await expect(phone.getByRole('heading', { name: '둘째 문제' })).toBeVisible();
   await host.getByRole('button', { name: '지금 마감' }).click();
 
-  // 모든 문제를 마친 뒤 나가면 방이 끝나 이어서 열 수 없다.
+  // 모든 문제를 마쳐도 끝내지 않고 나갈 수 있고, 그러면 이어서 열 수 있다.
+  await host.getByRole('button', { name: '방 끝내기' }).click();
+  await host.getByRole('button', { name: '끝내지 않고 그냥 나가기' }).click();
+  await expect(roomRow(host, code)).toContainText('나간 방');
+  await expect(phone.getByText('잠시 쉬고 있습니다')).toBeVisible();
+  await roomRow(host, code).getByRole('button', { name: '이어서 다시 열기' }).click();
+  await expect(host.getByTestId('joined-count')).toHaveText('1');
+  await expect(host.getByRole('button', { name: '문제 더 넣기' })).toBeVisible();
+
+  // 휴대폰의 ⋯ 메뉴에서 나갈 때도 고를 수 있다.
+  await host.setViewportSize(PHONE);
+  await host.getByRole('button', { name: '나가기와 다른 메뉴' }).click();
+  await host.getByRole('button', { name: '나가기', exact: true }).click();
+  await expect(host.getByRole('button', { name: '끝내고 나가기' })).toBeInViewport({ ratio: 1 });
+  await expectNoSideScroll(host);
+  await host.getByRole('button', { name: '끝내지 않고 그냥 나가기' }).click();
+  await expect(roomRow(host, code)).toContainText('나간 방');
+  await roomRow(host, code).getByRole('button', { name: '이어서 다시 열기' }).click();
+  await host.setViewportSize(SCREEN);
+
+  // 끝내고 나가면 이어서 열 수 없다.
   await host.getByRole('button', { name: '나가기', exact: true }).click();
   await expect(host.getByRole('dialog')).toContainText('이어서 다시 열 수 없습니다');
   await host.getByRole('button', { name: '끝내고 나가기' }).click();
@@ -1370,6 +1392,35 @@ test('같은 이름의 기본틀은 만들 수 없고, 목록에서 기본틀을
   await host.goto('#/host/rooms');
   await host.getByLabel('기본틀 이름').fill(title);
   await expect(host.getByRole('button', { name: '방 만들기' })).toBeEnabled();
+});
+
+test('기본틀 이름은 설문N으로 채워지고, 첫 방의 이름도 정한다', async ({ browser }) => {
+  // 기본 이름을 쓰는 시험은 이것 하나라 다른 시험과 번호가 겹치지 않는다.
+  const host = await device(browser, PHONE);
+  await signIn(host);
+  await host.getByRole('link', { name: /^문제 내기/ }).click();
+  const title = host.getByLabel('기본틀 이름');
+  await expect(title).toHaveValue(/^설문\d+$/);
+  const first = await title.inputValue();
+  await host.getByLabel('방 이름 (분반)').fill('가반');
+  await expectNoSideScroll(host);
+  await host.getByRole('button', { name: '방 만들기' }).click();
+  await expect(host.getByRole('link', { name: '새 문제 쓰기' })).toBeVisible();
+  const code = codeOf(host);
+  await host.goto(`#/host/previous/${code}`);
+  await expect(host.getByRole('heading', { name: first, exact: true })).toBeVisible();
+  await expect(roomRow(host, code).getByRole('heading', { name: '가반' })).toBeVisible();
+
+  // 다음 기본틀은 다음 번호를 받고, 이름을 지워도 그 번호를 쓴다.
+  await host.goto('#/host/rooms');
+  await expect(title).toHaveValue(/^설문\d+$/);
+  const second = await title.inputValue();
+  expect(Number(second.slice(2))).toBeGreaterThan(Number(first.slice(2)));
+  await title.fill('');
+  await host.getByRole('button', { name: '방 만들기' }).click();
+  await expect(host.getByRole('link', { name: '새 문제 쓰기' })).toBeVisible();
+  await host.goto(`#/host/previous/${codeOf(host)}`);
+  await expect(host.getByRole('heading', { name: second, exact: true })).toBeVisible();
 });
 
 test('한 기본틀로 분반마다 방을 새로 열고, 결과를 합치거나 견준다', async ({ browser }) => {
