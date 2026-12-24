@@ -8,7 +8,7 @@ import { CHOICE_VIEWS } from './QuestionBoard';
 import { TYPE_NAMES } from './question-types';
 import { ResultCard } from './ResultCard';
 import { findSet, groupRooms, mergeResults, openedText, participants, roomName, type RoomResults } from './room-sets';
-import { useChoiceView } from './useChoiceView';
+import { useQuestionViews } from './useQuestionViews';
 import { ViewSwitch } from './ViewSwitch';
 
 const WAYS = [
@@ -17,23 +17,26 @@ const WAYS = [
 ] as const;
 const ALL = 'all';
 
-/** 방을 열지 않고 결과만 본다. 같은 문제로 연 방을 합치거나 견준다. */
+/** 방을 열지 않고 결과만 본다. 주소에 room이 있으면 그 방만, 없으면 기본틀로 연 방을 모두 합치거나 견준다. */
 export function ResultsPage({ code }: { code: string }) {
   const { library, failed: listFailed } = useLibrary();
   const set = findSet(library ? groupRooms(library.rooms) : [], code);
   // 분반 순서대로 보이게 먼저 연 방부터 놓는다.
-  const rooms = [...(set?.rooms ?? [])].reverse();
+  const inSet = [...(set?.rooms ?? [])].reverse();
+  const [params] = useSearchParams();
+  const single = inSet.find((room) => room.code === params.get('room'));
+  const rooms = single ? [single] : inSet;
   const { results, failed } = useResults(rooms.map((room) => room.code));
-  const [params, setParams] = useSearchParams();
   const [way, setWay] = useState<'room' | 'question'>('room');
   const [picked, setPicked] = useState<string | null>(null);
-  const [view, setView] = useChoiceView();
+  const [pickedRoom, setPickedRoom] = useState(ALL);
+  const { viewOf, setView, setAll } = useQuestionViews();
 
   if (listFailed || failed) return <Message title="결과를 읽지 못했습니다. 화면을 새로고침해 주세요." />;
   if (!library || (set && !results)) return <Message title="결과를 읽는 중" />;
   if (!set) {
     return (
-      <Message title="없는 방입니다">
+      <Message title="없는 기본틀입니다">
         <Link to="/host/previous" className={`${SECONDARY} flex items-center`}>
           이전 방으로
         </Link>
@@ -44,9 +47,8 @@ export function ResultsPage({ code }: { code: string }) {
   const all: RoomResults[] = rooms.map((room) => ({ room, results: results!.get(room.code) ?? [] }));
   const merged = mergeResults(all);
   const total = all.reduce((sum, one) => sum + participants(one), 0);
-  const chosen = all.find(({ room }) => room.code === params.get('room'));
+  const chosen = single ? all[0] : all.find(({ room }) => room.code === pickedRoom);
   const question = merged.find(({ key }) => key === picked) ?? merged[0];
-  const choose = (next: string) => setParams(next === ALL ? {} : { room: next }, { replace: true });
   const cards = chosen
     ? mergeResults([chosen]).map((entry) => ({
         ...entry,
@@ -54,21 +56,10 @@ export function ResultsPage({ code }: { code: string }) {
       }))
     : merged.map((entry, index) => ({ ...entry, number: index + 1 }));
 
-  const byRoom = (
-    <Split
-      label="연 방"
-      title={`연 방 ${rooms.length}개`}
-      value={chosen?.room.code ?? ALL}
-      onChange={choose}
-      items={[
-        { value: ALL, title: '모두 합침', note: `${total}명 참여 · 방 ${rooms.length}개` },
-        ...all.map((one) => ({
-          value: one.room.code,
-          title: roomName(one.room),
-          note: `${participants(one)}명 참여${one.room.name ? ` · ${openedText(one.room)}` : ''}`,
-        })),
-      ]}
-    >
+  const charts = cards.filter(({ question }) => question.type !== 'short').map(({ key }) => viewOf(key));
+
+  const list = (
+    <>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <h2 className="text-2xl font-bold">
           {chosen ? roomName(chosen.room) : '모두 합침'}{' '}
@@ -76,10 +67,16 @@ export function ResultsPage({ code }: { code: string }) {
             {chosen ? `${participants(chosen)}명 참여` : `방 ${rooms.length}개 · ${total}명 참여`}
           </span>
         </h2>
-        {cards.some((entry) => entry.question.type === 'choice') && (
+        {charts.length > 1 && (
           <div className="flex items-center gap-3 text-base font-semibold text-ink-soft">
-            객관식 차트
-            <ViewSwitch compact label="차트 모양" options={CHOICE_VIEWS} value={view} onChange={setView} />
+            차트 한꺼번에
+            <ViewSwitch
+              compact
+              label="모든 문제의 차트 모양"
+              options={CHOICE_VIEWS}
+              value={charts.every((view) => view === charts[0]) ? charts[0]! : null}
+              onChange={setAll}
+            />
           </div>
         )}
       </div>
@@ -96,13 +93,33 @@ export function ResultsPage({ code }: { code: string }) {
               values={values}
               count={count}
               hidden={[]}
-              view={view}
+              view={viewOf(key)}
+              onView={(view) => setView(key, view)}
             />
           ))}
         </ol>
       ) : (
         <Empty />
       )}
+    </>
+  );
+
+  const byRoom = (
+    <Split
+      label="연 방"
+      title={`연 방 ${rooms.length}개`}
+      value={chosen?.room.code ?? ALL}
+      onChange={setPickedRoom}
+      items={[
+        { value: ALL, title: '모두 합침', note: `${total}명 참여 · 방 ${rooms.length}개` },
+        ...all.map((one) => ({
+          value: one.room.code,
+          title: roomName(one.room),
+          note: `${participants(one)}명 참여${one.room.name ? ` · ${openedText(one.room)}` : ''}`,
+        })),
+      ]}
+    >
+      {list}
     </Split>
   );
 
@@ -118,7 +135,13 @@ export function ResultsPage({ code }: { code: string }) {
         note: TYPE_NAMES[entry.question.type],
       }))}
     >
-      <CompareRooms number={merged.indexOf(question) + 1} question={question} rooms={rooms} />
+      <CompareRooms
+        number={merged.indexOf(question) + 1}
+        question={question}
+        rooms={rooms}
+        view={viewOf(question.key)}
+        onView={(view) => setView(question.key, view)}
+      />
     </Split>
   ) : (
     <section className={CARD}>
@@ -131,16 +154,20 @@ export function ResultsPage({ code }: { code: string }) {
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line bg-surface px-5 py-2.5 md:px-7">
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
           <Link to={`/host/previous/${set.id}`} className={`${SECONDARY} flex min-h-12! items-center px-4! text-lg!`}>
-            ← 이전 방
+            나가기
           </Link>
-          <h1 className="min-w-0 text-xl font-bold">{set.title} 결과</h1>
+          <h1 className="min-w-0 text-xl font-bold">
+            {set.title} {single && `· ${roomName(single)} `}결과
+          </h1>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-md:w-full max-md:[&>div]:w-full">
           <p className="text-base text-ink-soft">방은 열리지 않습니다. 이 화면은 교수님만 봅니다.</p>
-          <ViewSwitch compact label="결과 보는 방법" options={WAYS} value={way} onChange={setWay} />
+          {!single && <ViewSwitch compact label="결과 보는 방법" options={WAYS} value={way} onChange={setWay} />}
         </div>
       </header>
-      <main className="mx-auto max-w-[110rem] px-5 py-4 md:px-7 md:py-5">{way === 'room' ? byRoom : byQuestion}</main>
+      <main className="mx-auto max-w-[110rem] px-5 py-4 md:px-7 md:py-5">
+        {single ? <section className={`${CARD} lg:p-6`}>{list}</section> : way === 'room' ? byRoom : byQuestion}
+      </main>
     </div>
   );
 }

@@ -126,6 +126,7 @@ export function parseLibrary(docs: { id: string; data: unknown }[]): Library {
         state: data.state === 'left' || data.state === 'ended' ? data.state : 'open',
         size: typeof data.size === 'number' ? data.size : null,
         joined: typeof data.joined === 'number' ? data.joined : null,
+        finished: typeof data.finished === 'boolean' ? data.finished : null,
       });
     }
   }

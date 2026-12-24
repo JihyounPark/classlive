@@ -33,6 +33,7 @@ import {
   AnswerClosedError,
   answersId,
   isRoomCode,
+  SameTitleError,
   SignInError,
   type QuizBackend,
   type QuestionDraft,
@@ -44,6 +45,7 @@ import {
 } from '../types';
 import { createClock, startTimer } from '../clock';
 import { throttle } from '../throttle';
+import { findSameTitle } from '../titles';
 import { studentDb, teacherClient, USE_EMULATOR } from './client';
 import { createRetry } from './connection';
 import { LOBBY, PRESENT, parseAnswer, parseHidden, parseLibrary, parseQuestion, parseRoom } from './parse';
@@ -310,13 +312,16 @@ async function makeRoom(
   throw new Error('no free room code');
 }
 
-/** 방 목록에서 같은 문제로 연 방들. 먼저 연 것부터 */
-async function readSet(setId: string) {
+/** 방 목록. 최근에 연 것부터 */
+async function readRooms() {
   const { library } = await openLibrary();
   const entries = await getDocsFromServer(query(library, where('kind', '==', 'room')));
   const { rooms } = parseLibrary(entries.docs.map((entry) => ({ id: entry.id, data: entry.data() })));
-  return rooms.filter((room) => room.setId === setId).reverse();
+  return rooms;
 }
+
+/** 방 목록에서 같은 문제로 연 방들. 먼저 연 것부터 */
+const readSet = async (setId: string) => (await readRooms()).filter((room) => room.setId === setId).reverse();
 
 export function createFirebaseBackend(): QuizBackend {
   return {
@@ -476,8 +481,10 @@ export function createFirebaseBackend(): QuizBackend {
       if (data?.ownerUid !== uid) return;
       const saved = entry.data();
       // 방의 상태는 나가거나 끝낼 때 적는다. 이미 다 적힌 방은 건드리지 않는다.
-      if (saved?.state && typeof saved.size === 'number') return;
+      const checked = saved?.state !== 'left' || typeof saved.finished === 'boolean';
+      if (saved?.state && typeof saved.size === 'number' && checked) return;
       const { title, entry: state } = parseRoom(code, data);
+      const questions = await readQuestions(db, code);
       await setDoc(
         ref,
         {
@@ -485,16 +492,20 @@ export function createFirebaseBackend(): QuizBackend {
           code,
           title,
           state: state === 'left' || state === 'ended' ? state : 'open',
-          size: (await readQuestions(db, code)).length,
+          size: questions.length,
+          // 모든 문제를 마치고 나간 방도 나간 방으로 적던 때의 기록을 채운다.
+          ...(state === 'left' && { finished: questions.length > 0 && questions.every(({ asked }) => asked) }),
           ...(!saved && { order: Date.now() }),
         },
         { merge: true },
       );
     },
 
-    createRoom: (title, questions, settings) =>
+    async createRoom(title, questions, settings) {
+      if (findSameTitle(await readRooms(), title)) throw new SameTitleError();
       // 만들어 둔 문제의 id를 쓰지 않는다. 같은 문제를 다른 방에 다시 넣어도 서로 다른 결과다.
-      makeRoom({ title, settings, name: '' }, questions.map(draftFields)),
+      return makeRoom({ title, settings, name: '' }, questions.map(draftFields));
+    },
 
     async openCopy(setId, name) {
       const { db } = teacherClient();
@@ -512,8 +523,10 @@ export function createFirebaseBackend(): QuizBackend {
 
     async renameSet(setId, title) {
       const { db, library } = await openLibrary();
+      const rooms = await readRooms();
+      if (findSameTitle(rooms, title, setId)) throw new SameTitleError();
       const batch = writeBatch(db);
-      for (const { code } of await readSet(setId)) {
+      for (const { code } of rooms.filter((room) => room.setId === setId)) {
         batch.update(roomRef(db, code), { title });
         batch.update(doc(library, roomEntryId(code)), { title });
       }
@@ -560,7 +573,7 @@ export function createFirebaseBackend(): QuizBackend {
       // 먼저 답을 막은 뒤에 센다. 중간에 끊기면 다시 눌러 이어서 할 수 있다.
       await updateDoc(ref, { live: null, entry: 'left', ...(entry !== 'left' && { entryBefore: entry }) });
       const joined = await countJoined(db, code);
-      await setDoc(doc(library, roomEntryId(code)), { state: 'left', joined }, { merge: true });
+      await setDoc(doc(library, roomEntryId(code)), { state: 'left', joined, finished: false }, { merge: true });
     },
 
     async resumeRoom(code) {

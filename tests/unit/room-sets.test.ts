@@ -3,7 +3,7 @@ import type { QuestionResult, RoomEntry, SavedQuestion } from '../../src/data/ty
 import { findSet, groupRooms, mergeResults, participants, roomName } from '../../src/host/room-sets';
 
 const room = (code: string, setId: string, openedAt: number, extra: Partial<RoomEntry> = {}): RoomEntry => ({
-  ...{ code, setId, openedAt, title: '수업', name: '', state: 'open', size: 2, joined: null },
+  ...{ code, setId, openedAt, title: '수업', name: '', state: 'open', size: 2, joined: null, finished: null },
   ...extra,
 });
 const question = (id: string, extra: Partial<SavedQuestion> = {}): SavedQuestion => ({

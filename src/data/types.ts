@@ -97,7 +97,8 @@ export interface QuestionGroup {
 }
 
 /**
- * 방 목록의 한 줄. 한 번 만든 방은 같은 문제로 여러 번 열 수 있고, 그렇게 연 방마다 번호와 결과가 따로 있다.
+ * 방 목록의 한 줄. 화면에서는 같은 문제로 연 방들의 묶음을 "기본틀", 연 것 하나하나를 "방"이라고 부른다.
+ * 방마다 번호와 결과가 따로 있다.
  */
 export interface RoomEntry {
   /** 학생이 입장할 때 쓰는 번호 */
@@ -113,6 +114,8 @@ export interface RoomEntry {
   size: number | null;
   /** 나가거나 끝낼 때 센 참여 인원. 아직 세지 않았으면 null */
   joined: number | null;
+  /** 나간 방에서 이미 모든 문제를 마쳤다. 이어서 열 까닭이 없다. null이면 아직 확인하지 않은 옛 방이다. */
+  finished: boolean | null;
 }
 
 /** 선생님이 만들어 둔 문제와 문제 그룹, 연 방. 모두 최근 것부터 */
@@ -212,6 +215,14 @@ export class AnswerClosedError extends Error {
   }
 }
 
+/** 같은 이름의 기본틀이 이미 있다. */
+export class SameTitleError extends Error {
+  constructor() {
+    super('title already used');
+    this.name = 'SameTitleError';
+  }
+}
+
 export class SignInError extends Error {
   constructor(readonly reason: 'cancelled' | 'popupBlocked' | 'network' | 'unknown') {
     super(`sign-in failed: ${reason}`);
@@ -251,7 +262,10 @@ export interface QuizBackend {
   saveGroup(group: Omit<QuestionGroup, 'id'>, id?: string): Promise<void>;
   /** 그룹만 지운다. 문제는 남는다. */
   deleteGroup(id: string): Promise<void>;
-  /** 쓰이지 않는 번호로 방을 만들어 문제를 순서대로 넣고, 그 번호를 돌려준다. */
+  /**
+   * 새 기본틀을 만들고 첫 방을 연다. 쓰이지 않는 번호를 골라 돌려준다.
+   * 같은 이름의 기본틀이 있으면 SameTitleError를 던진다.
+   */
   createRoom(title: string, questions: QuestionDraft[], settings: RoomSettings): Promise<string>;
   saveSettings(code: string, settings: RoomSettings): Promise<void>;
   /** 입장을 마감하거나 다시 허용한다. */
@@ -266,7 +280,7 @@ export interface QuizBackend {
   openCopy(setId: string, name: string): Promise<string>;
   /** 분반 이름을 바꾼다. */
   renameCopy(code: string, name: string): Promise<void>;
-  /** 같은 문제로 연 방들의 제목을 한꺼번에 바꾼다. */
+  /** 기본틀의 이름, 곧 같은 문제로 연 모든 방의 제목을 바꾼다. 다른 기본틀과 같으면 SameTitleError를 던진다. */
   renameSet(setId: string, title: string): Promise<void>;
   /** 방을 열지 않고 낸 문제의 결과를 읽는다. */
   readResults(code: string): Promise<QuestionResult[]>;

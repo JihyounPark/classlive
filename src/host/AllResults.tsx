@@ -68,7 +68,8 @@ function Card({
       question={question}
       values={values}
       hidden={hidden}
-      view={room.settings.chart}
+      // 강의실 화면의 척도는 늘 막대이므로 여기서도 막대로 둔다.
+      view={question.type === 'choice' ? room.settings.chart : 'bar'}
       problem={failed || hiddenFailed ? '결과를 불러오지 못했습니다. 화면을 새로고침해 주세요.' : null}
     />
   );

@@ -8,24 +8,23 @@ import { QuestionView } from './QuestionView';
 /** 방에 넣은 문제를 정답까지 차례로 넘겨 본다. 교수 화면에만 띄운다. */
 export function PreviewDialog<T extends QuestionDraft & { id: string }>({
   questions,
-  canEdit,
-  onSave,
+  edit,
   onClose,
 }: {
   questions: T[];
-  canEdit: (question: T) => boolean;
-  onSave: (question: T, draft: QuestionDraft) => Promise<void>;
+  /** 없으면 보기만 한다. */
+  edit?: { can: (question: T) => boolean; save: (question: T, draft: QuestionDraft) => Promise<void> };
   onClose: () => void;
 }) {
   const [index, setIndex] = useState(0);
   const [editing, setEditing] = useState(false);
   const question = questions[Math.min(index, questions.length - 1)];
   if (!question) return null;
-  if (editing) {
+  if (editing && edit) {
     return (
       <EditQuestionDialog
         question={question}
-        onSave={(draft) => onSave(question, draft)}
+        onSave={(draft) => edit.save(question, draft)}
         onClose={() => setEditing(false)}
       />
     );
@@ -52,7 +51,7 @@ export function PreviewDialog<T extends QuestionDraft & { id: string }>({
           이전 문제
         </button>
         <div className="flex flex-wrap items-center gap-4">
-          {canEdit(question) && (
+          {edit?.can(question) && (
             <button type="button" className={LINK} onClick={() => setEditing(true)}>
               이 문제 고치기
             </button>

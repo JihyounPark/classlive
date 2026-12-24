@@ -14,7 +14,7 @@ async function start(browser: Browser) {
   await host.goto('#/host');
   await host.getByRole('button', { name: '구글로 로그인' }).click();
   await host.getByRole('link', { name: /^문제 내기/ }).click();
-  await host.getByLabel('방 이름').fill('연결 시험');
+  await host.getByLabel('기본틀 이름').fill(`연결 시험 ${crypto.randomUUID()}`);
   await host.getByRole('button', { name: '방 만들기' }).click();
   await host.getByRole('link', { name: '새 문제 쓰기' }).click();
   const code = host.url().match(/\d{6}(?=\/edit)/)![0];

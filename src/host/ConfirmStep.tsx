@@ -73,3 +73,14 @@ export const ConfirmEnd = (step: Step) => (
     confirm="방 끝내기"
   />
 );
+
+/** 모든 문제를 마치고 나갈 때 */
+export const ConfirmFinish = (step: Step) => (
+  <ConfirmStep
+    {...step}
+    danger
+    title="방을 끝내고 나갈까요?"
+    text="모든 문제를 마쳤으므로 나가면 이 방은 끝납니다. 들어왔던 학생 기록은 지워지고 이어서 다시 열 수 없습니다. 결과는 이전 방에서 계속 볼 수 있습니다."
+    confirm="끝내고 나가기"
+  />
+);

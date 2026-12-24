@@ -20,7 +20,7 @@ import { useWide } from '../ui/useMedia';
 import { AllResults } from './AllResults';
 import { Brand } from './Brand';
 import { CARD, DANGER_LINE, LINK, PRIMARY, SECONDARY } from './buttons';
-import { ConfirmEnd, ConfirmStep, ConfirmStop } from './ConfirmStep';
+import { ConfirmEnd, ConfirmFinish, ConfirmStep, ConfirmStop } from './ConfirmStep';
 import { EntryCard } from './EntryCard';
 import { ImportDialog } from './ImportDialog';
 import { MoreMenu } from './MoreMenu';
@@ -81,9 +81,11 @@ export function Panel({
   const settled = useSettled(`${live?.questionId} ${live?.open}`);
   const busy = saving || !settled;
   const [hidden, setHidden] = useHideContent();
-  const [dialog, setDialog] = useState<'preview' | 'stop' | 'end' | 'import' | 'again' | null>(null);
+  const [dialog, setDialog] = useState<'preview' | 'stop' | 'end' | 'finish' | 'import' | 'again' | null>(null);
   const [adjusting, setAdjusting] = useState(false);
   const closeDialog = () => setDialog(null);
+  // 모든 문제를 마친 방은 이어서 열 까닭이 없으므로 나가면 끝난다.
+  const exit = () => (done ? setDialog('finish') : void onLeave?.('leaveRoom'));
 
   const asked = questions?.some((question) => question.asked) ?? false;
   const open = live?.open ?? false;
@@ -219,7 +221,7 @@ export function Panel({
             <>
               {button('end', '방 끝내기', () => setDialog('end'), main)}
               <p className="text-base leading-snug text-ink-soft max-lg:hidden">
-                결과는 남지만 이 방은 이어서 열 수 없습니다. 나중에 이어서 쓰려면 위의 나가기를 누르세요.
+                결과는 남지만 이 방은 이어서 열 수 없습니다. 위의 나가기를 눌러도 방이 끝납니다.
               </p>
               {button('import', '문제 더 넣기', () => setDialog('import'))}
             </>
@@ -346,7 +348,7 @@ export function Panel({
           가상 학생으로 연습
         </Link>
       )}
-      {button('leave', '나가기', () => void onLeave?.('leaveRoom'), `${SECONDARY} ${SMALL_BUTTON} px-5!`)}
+      {button('leave', '나가기', exit, `${SECONDARY} ${SMALL_BUTTON} px-5!`)}
     </>
   );
 
@@ -367,14 +369,17 @@ export function Panel({
       {dialog === 'preview' && questions && (
         <PreviewDialog
           questions={questions}
-          // 이미 낸 문제는 고치면 받은 답과 맞지 않게 된다.
-          canEdit={(question) => !practice && !question.asked}
-          onSave={(question, draft) => savedBackend.updateQuestion(code, question, draft)}
+          edit={{
+            // 이미 낸 문제는 고치면 받은 답과 맞지 않게 된다.
+            can: (question) => !practice && !question.asked,
+            save: (question, draft) => savedBackend.updateQuestion(code, question, draft),
+          }}
           onClose={closeDialog}
         />
       )}
       {dialog === 'stop' && <ConfirmStop onConfirm={async () => void onLeave?.('leaveRoom')} onClose={closeDialog} />}
       {dialog === 'end' && <ConfirmEnd onConfirm={async () => void onLeave?.('endRoom')} onClose={closeDialog} />}
+      {dialog === 'finish' && <ConfirmFinish onConfirm={async () => void onLeave?.('endRoom')} onClose={closeDialog} />}
       {dialog === 'import' && (
         <ImportDialog onImport={(drafts) => savedBackend.addQuestions(code, drafts)} onClose={closeDialog} />
       )}
@@ -469,7 +474,7 @@ export function Panel({
                   가상 학생으로 연습
                 </button>
               )}
-              <button type="button" onClick={() => void onLeave?.('leaveRoom')}>
+              <button type="button" onClick={exit}>
                 나가기
               </button>
             </>
