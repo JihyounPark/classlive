@@ -61,8 +61,8 @@ export function Pie({ rows, className }: { rows: TallyRow[]; className: string }
 
 export function PieResult({ rows, correct }: { rows: TallyRow[]; correct: number | null }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-8 md:flex-row md:gap-16">
-      <Pie rows={rows} className="w-full max-w-72 md:w-[min(34vw,46vh)] md:max-w-none" />
+    <div className="flex flex-1 flex-col items-center justify-center gap-8 @3xl:flex-row @3xl:gap-16">
+      <Pie rows={rows} className="w-full max-w-72 @3xl:w-[min(34cqw,46vh)] @3xl:max-w-none" />
 
       <ol className="grid w-full max-w-3xl gap-[clamp(0.75rem,2.4vh,1.75rem)]">
         {rows.map((row, index) => (

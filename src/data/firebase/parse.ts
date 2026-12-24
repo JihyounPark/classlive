@@ -9,6 +9,7 @@ import {
   type SavedQuestion,
   type Timer,
 } from '../types';
+import { parseSettings } from '../settings';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -115,7 +116,17 @@ export function parseLibrary(docs: { id: string; data: unknown }[]): Library {
       const ids = Array.isArray(data.questionIds) ? data.questionIds : [];
       library.groups.push({ id, title, questionIds: ids.filter((item) => typeof item === 'string') });
     } else if (data.kind === 'room' && typeof data.code === 'string') {
-      library.rooms.push({ code: data.code, title, openedAt: order });
+      library.rooms.push({
+        code: data.code,
+        title,
+        // 같은 문제로 다시 여는 기능이 생기기 전에 만든 방은 저마다 하나의 묶음이다.
+        setId: typeof data.setId === 'string' ? data.setId : data.code,
+        name: typeof data.name === 'string' ? data.name : '',
+        openedAt: order,
+        state: data.state === 'left' || data.state === 'ended' ? data.state : 'open',
+        size: typeof data.size === 'number' ? data.size : null,
+        joined: typeof data.joined === 'number' ? data.joined : null,
+      });
     }
   }
   const known = new Set(library.questions.map((question) => question.id));
@@ -128,12 +139,11 @@ export function parseLibrary(docs: { id: string; data: unknown }[]): Library {
 /** DB에서 읽은 값은 믿지 않고 형식을 확인한다. 문제가 깨져 있으면 대기 상태로 본다. */
 export function parseRoom(code: string, data: unknown, shift: ClockShift = () => 0): Room {
   const room = isRecord(data) ? data : {};
-  const settings = isRecord(room.settings) ? room.settings : {};
   return {
     code,
     title: typeof room.title === 'string' ? room.title : '',
-    settings: { once: settings.once === true, auto: settings.auto === true },
-    entry: room.entry === 'locked' || room.entry === 'ended' ? room.entry : 'open',
+    settings: parseSettings(room.settings),
+    entry: room.entry === 'locked' || room.entry === 'left' || room.entry === 'ended' ? room.entry : 'open',
     clearedAt: typeof room.clearedAt === 'number' ? room.clearedAt : 0,
     lobby: isRecord(room.live) && room.live.questionId === LOBBY.questionId,
     live: parseLive(room.live, shift),

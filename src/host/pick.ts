@@ -1,52 +1,48 @@
-import type { Library, LibraryQuestion, QuestionGroup } from '../data';
+import type { Library, LibraryQuestion } from '../data';
 
 /** 방에 넣으려고 고른 것 */
 export interface Picks {
-  /** 고른 그룹. 고른 순서대로 */
-  groups: string[];
-  /** 그룹과 상관없이 하나씩 넣은 문제 */
-  extras: string[];
-  /** 목록에 나온 문제. 내는 순서대로. 체크를 푼 문제도 자리를 지킨다. */
+  /** "문제 고르기"에서 체크해 두고 아직 넣지 않은 문제. 체크한 순서대로 */
+  ticked: string[];
+  /** "낼 문제 정리"의 목록. 내는 순서대로. 체크를 푼 문제도 자리를 지킨다. */
   rows: string[];
   /** 목록에 있지만 체크를 풀어 이 방에는 내지 않는 문제 */
   off: string[];
 }
 
-export const NO_PICKS: Picks = { groups: [], extras: [], rows: [], off: [] };
+export const NO_PICKS: Picks = { ticked: [], rows: [], off: [] };
 
 const without = (ids: string[], id: string) => ids.filter((old) => old !== id);
+const toggled = (ids: string[], id: string) => (ids.includes(id) ? without(ids, id) : [...ids, id]);
 
-/** 고른 그룹이나 하나씩 넣은 것에 없는 문제는 목록에서 치운다. */
-function tidy(library: Library, picks: Picks): Picks {
-  const listed = new Set([
-    ...picks.extras,
-    ...library.groups.filter(({ id }) => picks.groups.includes(id)).flatMap(({ questionIds }) => questionIds),
-  ]);
-  return {
-    ...picks,
-    rows: [...new Set([...picks.rows, ...listed])].filter((id) => listed.has(id)),
-    off: picks.off.filter((id) => listed.has(id)),
-  };
+/** 문제 하나를 체크하거나 푼다. 이미 넣은 문제는 고를 수 없다. */
+export const tickOne = (picks: Picks, id: string): Picks =>
+  picks.rows.includes(id) ? picks : { ...picks, ticked: toggled(picks.ticked, id) };
+
+/** 그룹의 문제 가운데 아직 넣지 않은 것을 모두 체크한다. 모두 체크되어 있으면 푼다. */
+export function tickAll(picks: Picks, ids: string[]): Picks {
+  const left = ids.filter((id) => !picks.rows.includes(id));
+  if (left.every((id) => picks.ticked.includes(id))) {
+    return { ...picks, ticked: picks.ticked.filter((id) => !left.includes(id)) };
+  }
+  return { ...picks, ticked: [...new Set([...picks.ticked, ...left])] };
 }
 
-/** 그룹을 고르면 아직 없는 문제를 뒤에 더하고, 풀면 그 그룹에만 있던 문제를 치운다. */
-export const toggleGroup = (library: Library, picks: Picks, { id }: QuestionGroup): Picks =>
-  tidy(library, {
-    ...picks,
-    groups: picks.groups.includes(id) ? without(picks.groups, id) : [...picks.groups, id],
-  });
-
-/** 그룹에 없는 문제를 넣거나 치운다. */
-export const toggleExtra = (library: Library, picks: Picks, id: string): Picks =>
-  tidy(library, {
-    ...picks,
-    extras: picks.extras.includes(id) ? without(picks.extras, id) : [...picks.extras, id],
-  });
+/** 체크한 문제를 낼 문제 목록 끝에 넣는다. */
+export const insertTicked = (picks: Picks): Picks => ({
+  ...picks,
+  rows: [...picks.rows, ...picks.ticked],
+  ticked: [],
+});
 
 /** 목록의 체크를 풀거나 다시 한다. 문제는 제자리에 남는다. */
-export const toggleRow = (picks: Picks, id: string): Picks => ({
+export const toggleRow = (picks: Picks, id: string): Picks => ({ ...picks, off: toggled(picks.off, id) });
+
+/** 목록에서 뺀다. "문제 고르기"에서 다시 고를 수 있게 된다. */
+export const removeRow = (picks: Picks, id: string): Picks => ({
   ...picks,
-  off: picks.off.includes(id) ? without(picks.off, id) : [...picks.off, id],
+  rows: without(picks.rows, id),
+  off: without(picks.off, id),
 });
 
 /** 한 칸 위(-1)나 아래(1)로 옮긴다. */
@@ -67,10 +63,8 @@ export const listedQuestions = (library: Library, picks: Picks) => find(library,
 export const pickedQuestions = (library: Library, picks: Picks) =>
   find(library, picks.rows.filter((id) => !picks.off.includes(id)));
 
-/** 고른 그룹에 들어 있지 않아 하나씩 넣을 수 있는 문제 */
-export function looseQuestions({ questions, groups }: Library, picks: Picks): LibraryQuestion[] {
-  const grouped = new Set(
-    groups.filter(({ id }) => picks.groups.includes(id)).flatMap(({ questionIds }) => questionIds),
-  );
+/** 어느 그룹에도 들어 있지 않은 문제 */
+export function ungroupedQuestions({ questions, groups }: Library): LibraryQuestion[] {
+  const grouped = new Set(groups.flatMap(({ questionIds }) => questionIds));
   return questions.filter(({ id }) => !grouped.has(id));
 }

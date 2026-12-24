@@ -8,11 +8,11 @@ const GROW = { duration: 0.45, ease: 'easeOut' } as const;
 
 function Bar({ name, row, first = false }: { name: string; row: TallyRow; first?: boolean }) {
   return (
-    <div className="flex items-center gap-x-2 sm:gap-x-4">
-      <span className={`w-10 shrink-0 text-lg font-semibold sm:w-14 sm:text-2xl ${first ? 'text-ink-soft' : ''}`}>
+    <div className="flex items-center gap-x-2 @2xl:gap-x-4">
+      <span className={`w-10 shrink-0 text-lg font-semibold @2xl:w-14 @2xl:text-2xl ${first ? 'text-ink-soft' : ''}`}>
         {name}
       </span>
-      <div className="h-3 min-w-0 flex-1 bg-track sm:h-5">
+      <div className="h-3 min-w-0 flex-1 bg-track @2xl:h-5">
         <motion.div
           className={`h-full rounded-r-[4px] ${first ? 'bg-bar-first' : 'bg-bar'}`}
           initial={{ width: 0 }}
@@ -20,9 +20,9 @@ function Bar({ name, row, first = false }: { name: string; row: TallyRow; first?
           transition={GROW}
         />
       </div>
-      <p className="flex w-24 shrink-0 items-baseline justify-end gap-x-2 leading-tight whitespace-nowrap tabular-nums sm:w-44">
-        <strong className="text-xl sm:text-3xl">{row.count}명</strong>
-        <span className="w-10 text-right text-base text-ink-soft sm:w-16 sm:text-2xl">{row.percent}%</span>
+      <p className="flex w-24 shrink-0 items-baseline justify-end gap-x-2 leading-tight whitespace-nowrap tabular-nums @2xl:w-44">
+        <strong className="text-xl @2xl:text-3xl">{row.count}명</strong>
+        <span className="w-10 text-right text-base text-ink-soft @2xl:w-16 @2xl:text-2xl">{row.percent}%</span>
       </p>
     </div>
   );
@@ -44,12 +44,12 @@ export function ChoiceCompare({
   return (
     <ol className="flex flex-1 flex-col justify-center gap-[clamp(0.5rem,1.8vh,1.5rem)]">
       {options.map((option, index) => (
-        <li key={index} className="flex items-center gap-x-3 sm:gap-x-6">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-track text-2xl font-bold tabular-nums sm:size-12">
+        <li key={index} className="flex items-center gap-x-3 @2xl:gap-x-6">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-track text-2xl font-bold tabular-nums @2xl:size-12">
             {index + 1}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-xl leading-tight font-semibold sm:text-[1.75rem]">
+            <p className="text-xl leading-tight font-semibold @2xl:text-[1.75rem]">
               {option}
               {index === correct && <CorrectBadge />}
             </p>
@@ -78,25 +78,25 @@ export function ScaleCompare({
     <span className="flex items-baseline gap-2">
       <span aria-hidden className={`inline-block size-[0.8em] rounded-sm ${mark}`} />
       {name} 평균
-      <strong className="text-4xl tabular-nums sm:text-5xl">{value === null ? '-' : value.toFixed(1)}</strong>점
+      <strong className="text-4xl tabular-nums @2xl:text-5xl">{value === null ? '-' : value.toFixed(1)}</strong>점
     </span>
   );
   return (
     <div className="flex flex-1 flex-col justify-center gap-4">
-      <p className="flex flex-wrap justify-center gap-x-10 gap-y-1 text-xl font-semibold sm:text-2xl">
+      <p className="flex flex-wrap justify-center gap-x-10 gap-y-1 text-xl font-semibold @2xl:text-2xl">
         {average('처음', before.average, 'bg-bar-first')}
         {average('다시', after.average, 'bg-bar')}
       </p>
-      <ol className="mx-auto grid w-full max-w-5xl grid-cols-5 gap-2 sm:gap-6">
+      <ol className="mx-auto grid w-full max-w-5xl grid-cols-5 gap-2 @2xl:gap-6">
         {after.rows.map((row, index) => (
           <li key={index} className="flex min-w-0 flex-col items-center gap-2">
             <div className="grid h-[min(30vh,20rem)] w-full grid-cols-2 items-end gap-1 border-b-2 border-line">
               {[before.rows[index]!, row].map((bar, round) => (
                 <div key={round} className="flex h-full min-w-0 flex-col justify-end">
-                  <p className="text-center text-base font-bold whitespace-nowrap tabular-nums sm:text-2xl">
+                  <p className="text-center text-base font-bold whitespace-nowrap tabular-nums @2xl:text-2xl">
                     <span className="sr-only">{round === 0 ? '처음' : '다시'} </span>
                     {bar.count}
-                    <span className="max-sm:sr-only">명</span>
+                    <span className="@max-2xl:sr-only">명</span>
                   </p>
                   <motion.div
                     className={`shrink-0 rounded-t-[4px] ${round === 0 ? 'bg-bar-first' : 'bg-bar'}`}
@@ -107,7 +107,7 @@ export function ScaleCompare({
                 </div>
               ))}
             </div>
-            <span className="grid size-10 place-items-center rounded-xl bg-track text-2xl font-bold sm:size-14 sm:text-3xl">
+            <span className="grid size-10 place-items-center rounded-xl bg-track text-2xl font-bold @2xl:size-14 @2xl:text-3xl">
               {index + 1}
             </span>
           </li>
@@ -124,7 +124,7 @@ export function ScaleCompare({
 /** 주관식은 두 워드클라우드를 나란히 놓는다. */
 export function ShortCompare({ first, second }: { first: ReactNode; second: ReactNode }) {
   return (
-    <div className="grid flex-1 gap-6 md:grid-cols-2">
+    <div className="grid flex-1 gap-6 @3xl:grid-cols-2">
       {[
         { name: '처음', mark: 'bg-bar-first', result: first },
         { name: '다시', mark: 'bg-bar', result: second },

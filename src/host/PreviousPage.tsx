@@ -1,0 +1,419 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { backend, isRoomCode, type RoomEntry } from '../data';
+import { useLibrary } from '../data/hooks';
+import { CARD, DANGER_LINE, FIELD, LINK, PRIMARY, SECONDARY } from './buttons';
+import { ConfirmDelete } from './ConfirmDelete';
+import { ConfirmEnd } from './ConfirmStep';
+import { Dialog } from './Dialog';
+import { HostHeader } from './HostHeader';
+import { forgetLastRoom, readLastRoom } from './last-room';
+import { MoreMenu } from './MoreMenu';
+import { findSet, groupRooms, openedText, roomName, type RoomSet } from './room-sets';
+import { Chip } from './Step';
+import { useAction } from './useAction';
+
+const COMPACT = 'min-h-12! px-4! text-lg! inline-flex items-center justify-center';
+
+const STATES = {
+  open: { tone: 'good', label: '열려 있는 방' },
+  left: { tone: 'blue', label: '나간 방' },
+  ended: { tone: 'plain', label: '끝난 방' },
+} as const;
+
+/** 이전 방: 한 번 만든 방을 본으로 삼아 분반마다 새로 열고, 나간 방을 잇거나 끝내고, 결과를 본다. */
+export function PreviousPage({ code }: { code: string | null }) {
+  const { library, failed } = useLibrary();
+  const sets = library ? groupRooms(library.rooms) : [];
+  const chosen = findSet(sets, code);
+  // PC에서는 고르지 않아도 가장 최근 것을 오른쪽에 보인다.
+  const shown = chosen ?? sets[0];
+
+  useEffect(() => {
+    const last = readLastRoom();
+    if (last) backend.rememberRoom(last).then(forgetLastRoom, () => {});
+  }, []);
+  // 이 화면이 생기기 전에 만든 방의 상태와 문제 수를 한 번 채운다.
+  const filled = useRef(new Set<string>());
+  useEffect(() => {
+    for (const { code: old, size } of library?.rooms ?? []) {
+      if (size !== null || filled.current.has(old)) continue;
+      filled.current.add(old);
+      backend.rememberRoom(old).catch(() => {});
+    }
+  }, [library]);
+
+  return (
+    <div className="min-h-dvh">
+      <HostHeader page="previous" />
+      <main className="mx-auto grid max-w-[110rem] grid-cols-1 items-start gap-4 px-5 py-4 md:px-7 md:py-5 lg:grid-cols-[clamp(17rem,24vw,23rem)_minmax(0,1fr)]">
+        <h1 className="sr-only">이전 방</h1>
+        {failed && (
+          <p role="alert" className="text-lg font-semibold text-danger lg:col-span-2">
+            방 목록을 읽지 못했습니다. 화면을 새로고침해 주세요.
+          </p>
+        )}
+        <section className={`${CARD} ${chosen ? 'max-lg:hidden' : ''}`}>
+          <h2 className="text-xl font-bold">만든 방 {library && `${sets.length}개`}</h2>
+          {!library && !failed && <p className="mt-2 text-lg text-ink-soft">불러오는 중</p>}
+          {library && sets.length === 0 && (
+            <p className="mt-2 text-lg text-ink-soft">“문제 내기”에서 방을 만들면 여기에 나타납니다.</p>
+          )}
+          <ul aria-label="만든 방" className="mt-3 grid grid-cols-1 gap-2.5">
+            {sets.map((set) => (
+              <li key={set.id}>
+                <Link
+                  to={`/host/previous/${set.id}`}
+                  aria-current={set === shown ? 'true' : undefined}
+                  className="block rounded-xl border-2 border-line px-4 py-2.5 hover:bg-accent-wash lg:aria-[current]:border-accent lg:aria-[current]:bg-accent-wash"
+                >
+                  <span className="block text-lg leading-snug font-bold">{set.title}</span>
+                  <span className="block text-base text-ink-soft">
+                    {set.size !== null && `문제 ${set.size}개 · `}연 방 {set.rooms.length}개
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <OpenByCode />
+        </section>
+        {shown && <SetDetail key={shown.id} set={shown} className={chosen ? '' : 'max-lg:hidden'} />}
+      </main>
+    </div>
+  );
+}
+
+/** 목록에 없는 방을 번호로 연다. 한 번 열면 목록에 나타난다. */
+function OpenByCode() {
+  const [code, setCode] = useState('');
+  const navigate = useNavigate();
+  function open(event: FormEvent) {
+    event.preventDefault();
+    navigate(`/host/${code}`);
+  }
+  return (
+    <details className="mt-3">
+      <summary className="min-h-12 cursor-pointer py-2 text-lg font-semibold text-accent-deep">번호로 열기</summary>
+      <form className="flex gap-2" onSubmit={open}>
+        <input
+          aria-label="목록에 없는 방 번호"
+          value={code}
+          onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="방 번호"
+          className={`${FIELD} h-14 min-w-0 flex-1`}
+        />
+        <button type="submit" disabled={!isRoomCode(code)} className={`${SECONDARY} shrink-0 px-5!`}>
+          열기
+        </button>
+      </form>
+      <p className="mt-2 text-base text-ink-soft">한 번 열면 다음부터 위 목록에 나타납니다.</p>
+    </details>
+  );
+}
+
+type Asking =
+  | { kind: 'copy' | 'rename-set' | 'delete-set' }
+  | { kind: 'rename' | 'end' | 'clear' | 'delete'; room: RoomEntry };
+
+function SetDetail({ set, className }: { set: RoomSet; className: string }) {
+  const navigate = useNavigate();
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const { busy, error, run } = useAction();
+  const close = () => setAsking(null);
+  const ask = (next: Asking) => {
+    setNotice(null);
+    setAsking(next);
+  };
+  const original = set.rooms.at(-1)!;
+
+  function dialog(): ReactNode {
+    if (!asking) return null;
+    if (asking.kind === 'copy') {
+      return (
+        <NameDialog
+          title="새로 열기"
+          text="같은 문제로 방을 하나 더 엽니다. 학생이 입장할 번호가 새로 나오고, 이미 연 방들은 그대로 있습니다."
+          label="방 이름 (분반)"
+          placeholder="예: 가반"
+          note="비워 두면 연 날짜와 시각이 이름이 됩니다. 학생에게는 보이지 않습니다."
+          confirm="방 열기"
+          onSave={async (name) => navigate(`/host/${await backend.openCopy(set.id, name)}`)}
+          onClose={close}
+        />
+      );
+    }
+    if (asking.kind === 'rename-set') {
+      return (
+        <NameDialog
+          title="이름 바꾸기"
+          text="이 방으로 연 모든 방의 제목이 함께 바뀝니다. 학생 화면에도 보이는 이름입니다."
+          label="방 제목"
+          value={set.title}
+          required
+          confirm="바꾸기"
+          onSave={(title) => backend.renameSet(set.id, title)}
+          onClose={close}
+        />
+      );
+    }
+    if (asking.kind === 'delete-set') {
+      const codes = set.rooms.map(({ code }) => code);
+      return (
+        <ConfirmDelete
+          title={`"${set.title}" 방을 모두 지울까요?`}
+          confirm="모두 지우기"
+          count={async () =>
+            (await Promise.all(codes.map((code) => backend.countAnswers(code)))).reduce((sum, n) => sum + n, 0)
+          }
+          describe={(answers) => `이 방으로 연 방 ${codes.length}개와 문제, 받은 답 ${answers}개가 모두 지워집니다.`}
+          onConfirm={async () => {
+            for (const code of codes) await backend.deleteRoom(code);
+            navigate('/host/previous');
+          }}
+          onClose={close}
+        />
+      );
+    }
+    if (!('room' in asking)) return null;
+    const { room } = asking;
+    const { code } = room;
+    if (asking.kind === 'rename') {
+      return (
+        <NameDialog
+          title="이름 바꾸기"
+          label="방 이름 (분반)"
+          placeholder="예: 가반"
+          value={room.name}
+          note="비워 두면 연 날짜와 시각이 이름이 됩니다. 학생에게는 보이지 않습니다."
+          confirm="바꾸기"
+          onSave={(name) => backend.renameCopy(code, name)}
+          onClose={close}
+        />
+      );
+    }
+    if (asking.kind === 'end') return <ConfirmEnd onConfirm={() => backend.endRoom(code)} onClose={close} />;
+    if (asking.kind === 'clear') {
+      return (
+        <ConfirmDelete
+          title="답을 모두 지울까요?"
+          confirm="답 지우기"
+          count={() => backend.countAnswers(code)}
+          describe={(answers) =>
+            `${roomName(room)} 방의 답 ${answers}개와 학생 참여 기록이 지워집니다. 문제는 그대로 남습니다.`
+          }
+          onConfirm={async () => {
+            await backend.clearAnswers(code);
+            setNotice('답을 모두 지웠습니다.');
+          }}
+          onClose={close}
+        />
+      );
+    }
+    return (
+      <ConfirmDelete
+        title={`${roomName(room)} 방을 지울까요?`}
+        confirm="방 지우기"
+        count={() => backend.countAnswers(code)}
+        describe={(answers) => `이 방의 문제와 받은 답 ${answers}개가 모두 지워집니다. 다른 방은 그대로 남습니다.`}
+        onConfirm={async () => {
+          await backend.deleteRoom(code);
+          if (set.rooms.length === 1) navigate('/host/previous');
+        }}
+        onClose={close}
+      />
+    );
+  }
+
+  return (
+    <section aria-label={set.title} className={`${CARD} lg:p-6 ${className}`}>
+      <Link to="/host/previous" className={`${LINK} inline-flex items-center lg:hidden`}>
+        ← 이전 방
+      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1 basis-60">
+          <h2 className="text-2xl leading-snug font-bold">{set.title}</h2>
+          <p className="flex items-center gap-3 text-lg text-ink-soft">
+            {set.size !== null && `문제 ${set.size}개`}
+            <Link to={`/host/${original.code}/edit`} className={`${LINK} inline-flex min-h-10! items-center`}>
+              문제 보기
+            </Link>
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link to={`/host/previous/${set.id}/results`} className={`${SECONDARY} ${COMPACT}`}>
+            모든 결과 보기
+          </Link>
+          <button type="button" className={`${PRIMARY} ${COMPACT}`} onClick={() => ask({ kind: 'copy' })}>
+            새로 열기
+          </button>
+          <MoreMenu label="이 방의 다른 메뉴">
+            <button type="button" onClick={() => ask({ kind: 'rename-set' })}>
+              이름 바꾸기
+            </button>
+            <button type="button" className="text-danger" onClick={() => ask({ kind: 'delete-set' })}>
+              모두 삭제
+            </button>
+          </MoreMenu>
+        </div>
+      </div>
+      <p className="mt-4 text-lg">
+        <strong>이 방으로 연 방 {set.rooms.length}개</strong>{' '}
+        <span className="text-base text-ink-soft">같은 문제로 분반마다 하나씩 열 수 있습니다.</span>
+      </p>
+      {notice && (
+        <p role="status" className="mt-2 text-lg font-semibold text-open">
+          {notice}
+        </p>
+      )}
+      <p role="alert" className="mt-2 text-lg font-semibold text-danger empty:hidden">
+        {error}
+      </p>
+      <ul aria-label="이 방으로 연 방" className="mt-3 divide-y divide-line border-t border-line max-lg:grid max-lg:gap-3 max-lg:divide-y-0 max-lg:border-0">
+        {set.rooms.map((room) => {
+          const { tone, label } = STATES[room.state];
+          return (
+            <li
+              key={room.code}
+              className="flex flex-wrap items-center gap-x-5 gap-y-2 py-3 max-lg:rounded-xl max-lg:border-2 max-lg:border-line max-lg:px-4"
+            >
+              <div className="flex min-w-0 flex-1 basis-80 flex-wrap items-center gap-x-5 gap-y-1">
+                <h3 className="min-w-24 text-lg font-bold">{roomName(room)}</h3>
+                <Chip tone={tone}>{label}</Chip>
+                <p className="text-base leading-snug text-ink-soft">
+                  {room.name && <span className="block text-ink">{openedText(room)}</span>}
+                  {room.joined !== null && room.state !== 'open' && `${room.joined}명 참여 · `}입장 번호 {room.code}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 max-lg:w-full">
+                {room.state === 'left' && (
+                  <button
+                    type="button"
+                    className={`${PRIMARY} ${COMPACT}`}
+                    disabled={busy}
+                    onClick={() =>
+                      void run(
+                        async () => {
+                          await backend.resumeRoom(room.code);
+                          navigate(`/host/${room.code}`);
+                        },
+                        () => '방을 열지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.',
+                      )
+                    }
+                  >
+                    이어서 다시 열기
+                  </button>
+                )}
+                {room.state === 'open' && (
+                  <Link to={`/host/${room.code}`} className={`${PRIMARY} ${COMPACT}`}>
+                    들어가기
+                  </Link>
+                )}
+                <Link
+                  to={`/host/previous/${set.id}/results?room=${room.code}`}
+                  className={`${SECONDARY} ${COMPACT}`}
+                >
+                  결과 보기
+                </Link>
+                {room.state !== 'ended' && (
+                  <button
+                    type="button"
+                    className={`${DANGER_LINE} ${COMPACT}`}
+                    onClick={() => ask({ kind: 'end', room })}
+                  >
+                    방 끝내기
+                  </button>
+                )}
+                <span className="max-lg:ml-auto">
+                  <MoreMenu label={`${roomName(room)} 다른 메뉴`}>
+                    <button type="button" onClick={() => ask({ kind: 'rename', room })}>
+                      이름 바꾸기
+                    </button>
+                    <button type="button" onClick={() => ask({ kind: 'clear', room })}>
+                      답 전체 삭제
+                    </button>
+                    <button type="button" className="text-danger" onClick={() => ask({ kind: 'delete', room })}>
+                      방 삭제
+                    </button>
+                  </MoreMenu>
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-4 text-base text-ink-soft">
+        학생의 답은 지우기 전까지 보관됩니다. 더 볼 일이 없으면 ⋯ 메뉴에서 지워 주세요.
+      </p>
+      {dialog()}
+    </section>
+  );
+}
+
+function NameDialog({
+  title,
+  text,
+  label,
+  value = '',
+  placeholder,
+  note,
+  required = false,
+  confirm,
+  onSave,
+  onClose,
+}: {
+  title: string;
+  text?: string;
+  label: string;
+  value?: string;
+  placeholder?: string;
+  note?: string;
+  required?: boolean;
+  confirm: string;
+  onSave: (name: string) => Promise<void> | void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(value);
+  const { busy, error, run } = useAction();
+  return (
+    <Dialog label={title} onClose={() => !busy && onClose()} className="max-w-lg">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(async () => {
+            await onSave(name.trim());
+            onClose();
+          });
+        }}
+      >
+        <h2 className="text-2xl font-bold">{title}</h2>
+        {text && <p className="mt-3 text-lg">{text}</p>}
+        <label className="mt-4 block text-lg font-semibold">
+          {label}
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={40}
+            autoComplete="off"
+            placeholder={placeholder}
+            className={`${FIELD} mt-2 h-14`}
+          />
+        </label>
+        {note && <p className="mt-2 text-base text-ink-soft">{note}</p>}
+        <p role="alert" className="mt-2 text-lg font-semibold text-danger empty:hidden">
+          {error}
+        </p>
+        <div className="mt-6 flex justify-end gap-3">
+          <button type="button" className={SECONDARY} disabled={busy} onClick={onClose}>
+            취소
+          </button>
+          <button type="submit" className={PRIMARY} disabled={busy || (required && !name.trim())}>
+            {confirm}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

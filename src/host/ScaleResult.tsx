@@ -25,12 +25,12 @@ export function ScaleResult({
           점
         </p>
       )}
-      <ol className="mx-auto grid w-full max-w-5xl grid-cols-5 gap-2 sm:gap-6">
+      <ol className="mx-auto grid w-full max-w-5xl grid-cols-5 gap-2 @2xl:gap-6">
         {rows.map((row, index) => (
           <li key={index} className="flex min-w-0 flex-col items-center gap-2">
             {showResult && (
               <>
-                <p className="text-2xl font-bold tabular-nums sm:text-3xl">{row.count}명</p>
+                <p className="text-2xl font-bold tabular-nums @2xl:text-3xl">{row.count}명</p>
                 <div className="flex h-[min(22vh,16rem)] w-full items-end border-b-2 border-line">
                   <motion.div
                     className="w-full rounded-t-[4px] bg-bar"
@@ -41,7 +41,7 @@ export function ScaleResult({
                 </div>
               </>
             )}
-            <span className="grid size-10 place-items-center rounded-xl bg-track text-2xl font-bold sm:size-14 sm:text-3xl">
+            <span className="grid size-10 place-items-center rounded-xl bg-track text-2xl font-bold @2xl:size-14 @2xl:text-3xl">
               {index + 1}
             </span>
           </li>

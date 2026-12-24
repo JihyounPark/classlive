@@ -15,7 +15,7 @@ export function ImportDialog({
   onClose: () => void;
 }) {
   const { library, failed } = useLibrary();
-  const { picks, setPicks, times, setTime, picked } = usePicks(library);
+  const { picks, setPicks, setTime, listed, picked } = usePicks(library);
   const { busy, error, run } = useAction();
 
   return (
@@ -25,7 +25,7 @@ export function ImportDialog({
         <div className="grid grid-cols-1 gap-4">
           <GroupPicker library={library} picks={picks} onChange={setPicks} />
           <div>
-            <PickedRows library={library} picks={picks} times={times} onChange={setPicks} onTime={setTime} />
+            <PickedRows rows={listed} picks={picks} onChange={setPicks} onTime={setTime} />
           </div>
         </div>
       )}

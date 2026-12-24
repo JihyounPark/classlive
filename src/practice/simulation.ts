@@ -1,4 +1,4 @@
-import type { AnswerValue, LiveQuestion, Room, RoomBackend, RoomState, SavedQuestion } from '../data';
+import type { AnswerValue, LiveQuestion, Room, RoomBackend, RoomSettings, RoomState, SavedQuestion } from '../data';
 import { startTimer } from '../data/clock';
 import { answersId } from '../data/types';
 import { answerer, normal } from './answers';
@@ -30,6 +30,7 @@ export function cell<T>(value: T) {
 /** 다른 창에 그대로 비춰 보일 수 있는 지금 상태 */
 export interface Snapshot {
   live: LiveQuestion | null;
+  settings: RoomSettings;
   present: number;
   /** 지금 문제의 답. 다시 투표했으면 처음 답도 함께 있다. */
   answers: Record<string, AnswerValue[]>;
@@ -44,6 +45,7 @@ export interface Simulation extends RoomBackend {
 /** 이 브라우저 안에서만 움직이는 방. DB를 읽거나 쓰지 않으므로 실제 결과와 섞이지 않는다. */
 export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation {
   const live = cell<LiveQuestion | null>(null);
+  const settings = cell(room.settings);
   const questions = cell(saved.map((question) => ({ ...question, asked: false, revoted: false })));
   const joined = cell(0);
   /** 문제마다 가상 학생이 낸 답. 끝낸 뒤에 모아 보기 위해 남겨 둔다. */
@@ -62,6 +64,7 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
     const places = current ? [current.baseId, current.questionId] : [];
     return {
       live: current,
+      settings: settings.get(),
       present: joined.get(),
       answers: Object.fromEntries(places.map((id) => [id, [...answersTo(id).values()]])),
       hidden: Object.fromEntries(places.map((id) => [id, hidden.get()[id] ?? []])),
@@ -92,7 +95,7 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
     watchJoined: (_code, onChange) => joined.watch(onChange),
     watchSnapshot(onChange) {
       const send = () => onChange(snapshot());
-      const stops = [live.watch(send), answers.watch(send), hidden.watch(send), joined.watch(send)];
+      const stops = [live.watch(send), settings.watch(send), answers.watch(send), hidden.watch(send), joined.watch(send)];
       return () => stops.forEach((stop) => stop());
     },
     stop() {
@@ -100,8 +103,12 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
       cancelAnswers();
     },
 
-    watchOwnRoom: (_code, onChange: (state: RoomState) => void) =>
-      live.watch((value) => onChange({ status: 'ready', room: { ...room, live: value } })),
+    watchOwnRoom(_code, onChange: (state: RoomState) => void) {
+      const send = () =>
+        onChange({ status: 'ready', room: { ...room, settings: settings.get(), live: live.get() } });
+      const stops = [live.watch(send), settings.watch(send)];
+      return () => stops.forEach((stop) => stop());
+    },
     watchAnswers(_code, questionId, onChange) {
       const send = () => {
         onChange({ values: [...answersTo(questionId).values()], present: joined.get() });
@@ -119,6 +126,12 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
     },
     async showAllWords(_code, questionId) {
       hidden.set({ ...hidden.get(), [questionId]: [] });
+    },
+    async saveSettings(_code, changed) {
+      settings.set(changed);
+    },
+    async setSeconds(_code, ids, seconds) {
+      questions.set(questions.get().map((old) => (ids.includes(old.id) ? { ...old, seconds } : old)));
     },
     async startQuestion(_code, question, { showResult, once, round = 1 }) {
       const { id: baseId, type, text, options, seconds } = question;

@@ -5,11 +5,11 @@ import { usePracticeMirror } from '../practice/mirror';
 import { AppName } from '../ui/AppName';
 import { JoinGuide } from './JoinGuide';
 import { QuestionBoard } from './QuestionBoard';
-import { QrDialog } from './QrDialog';
 import { QuestionHeader } from './QuestionHeader';
 import { useAutopilot, useProgress } from './useAutopilot';
 import { useRounds } from './useRounds';
 import { useStageScale } from './useStageScale';
+import { useWindowSignal } from './classroom-window';
 
 /** 교수 화면이 먼저 마감하고 넘기도록 기다리는 시간 */
 const GRACE_MS = 2500;
@@ -20,6 +20,7 @@ const GRACE_MS = 2500;
  */
 export function Classroom({ room }: { room: Room }) {
   useStageScale();
+  useWindowSignal(room.code);
   const mirror = usePracticeMirror(room.code);
   // 이 창이 교수 화면을 덮고 있으면 브라우저가 교수 화면의 시계를 늦춘다.
   useAutopilot(room.live, useProgress(room, room.live), GRACE_MS);
@@ -27,7 +28,7 @@ export function Classroom({ room }: { room: Room }) {
   if (mirror?.live) {
     return (
       <RoomBackendContext value={mirror.backend}>
-        <ClassroomView room={room} live={mirror.live} practice />
+        <ClassroomView room={{ ...room, settings: mirror.settings }} live={mirror.live} practice />
       </RoomBackendContext>
     );
   }
@@ -39,18 +40,21 @@ export function ClassroomView({
   room,
   live,
   practice = false,
+  still = false,
 }: {
   room: Room;
   live: LiveQuestion | null;
   practice?: boolean;
+  /** 교수 화면의 미리 보기. 누를 것을 두지 않는다. */
+  still?: boolean;
 }) {
   if (live && !live.qr) {
-    return <Asking key={live.questionId} room={room} live={live} practice={practice} />;
+    return <Asking key={live.questionId} room={room} live={live} practice={practice} still={still} />;
   }
-  return <Joining room={room} />;
+  return <Joining room={room} still={still} />;
 }
 
-function Joining({ room }: { room: Room }) {
+function Joining({ room, still }: { room: Room; still: boolean }) {
   const joined = useJoined(room.code);
   return (
     <main className="flex min-h-dvh flex-col px-[clamp(1.25rem,4vw,4rem)] py-6">
@@ -59,7 +63,7 @@ function Joining({ room }: { room: Room }) {
           <AppName />
           {room.title}
         </p>
-        <FullScreenButton />
+        {!still && <FullScreenButton />}
       </div>
       <JoinGuide code={room.code} entry={room.entry} joined={joined} />
     </main>
@@ -70,13 +74,14 @@ function Asking({
   room,
   live,
   practice,
+  still,
 }: {
   room: Room;
   live: LiveQuestion;
   practice: boolean;
+  still: boolean;
 }) {
   const { values, present, first, failed } = useRounds(room.code, live);
-  const [qr, setQr] = useState(false);
   return (
     <main className="flex min-h-dvh flex-col">
       <QuestionHeader
@@ -86,17 +91,8 @@ function Asking({
         present={present}
         brand={<AppName compact />}
       >
-        {room.entry === 'open' && (
-          <button
-            type="button"
-            className="min-h-12 text-xl font-semibold text-accent-deep underline underline-offset-4"
-            onClick={() => setQr(true)}
-          >
-            QR 보기
-          </button>
-        )}
         {practice && <span className="text-xl font-semibold text-ink-soft">연습 중</span>}
-        <FullScreenButton />
+        {!still && <FullScreenButton />}
       </QuestionHeader>
       {failed && (
         <p role="alert" className="px-[clamp(1.25rem,4vw,4rem)] pt-4 text-xl font-semibold text-danger">
@@ -110,8 +106,8 @@ function Asking({
         first={first}
         showResult={live.showResult}
         readOnly
+        view={room.settings.chart}
       />
-      {qr && <QrDialog code={room.code} onClose={() => setQr(false)} />}
     </main>
   );
 }

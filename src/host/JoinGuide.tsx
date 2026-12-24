@@ -13,9 +13,9 @@ export function JoinGuide({ code, entry, joined }: { code: string; entry: Entry;
     return (
       <div className="my-auto grid justify-items-center gap-6 text-center">
         <h1 className="text-[clamp(2.25rem,5vw,5rem)] font-bold">
-          {entry === 'locked' ? '입장이 마감되었습니다' : '끝난 퀴즈입니다'}
+          {entry === 'ended' ? '끝난 퀴즈입니다' : '입장이 마감되었습니다'}
         </h1>
-        {entry === 'locked' && count}
+        {entry !== 'ended' && count}
       </div>
     );
   }

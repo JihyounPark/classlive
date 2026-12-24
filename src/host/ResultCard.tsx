@@ -1,79 +1,83 @@
-import { answersId, type AnswerValue, type SavedQuestion } from '../data';
-import { useAnswers, useHiddenWords } from '../data/hooks';
+import type { AnswerValue, ChoiceView, SavedQuestion } from '../data';
 import { CorrectBadge } from '../ui/CorrectBadge';
 import { color, Pie } from './PieResult';
 import { tallyChoices, tallyScale } from './tally';
-import type { ChoiceView } from './useChoiceView';
 import { tallyWords } from './words';
 
 const WORDS = 8;
 
-/** 바둑판의 한 칸. 어디를 눌러도 이 문제를 고른다. */
+/** 한 문제의 결과를 줄여 보이는 칸. onPick이 있으면 어디를 눌러도 이 문제를 고른다. */
 export function ResultCard({
-  code,
   question,
   number,
-  shown,
-  correct,
+  values,
+  count = values.length,
+  hidden,
   view,
-  disabled,
+  shown = false,
+  problem = null,
+  disabled = false,
   onPick,
 }: {
-  code: string;
   question: SavedQuestion;
   number: number;
-  /** 강의실 화면에 떠 있다. */
-  shown: boolean;
-  /** 공개한 정답의 보기 번호 */
-  correct: number | null;
+  values: AnswerValue[];
+  /** 숨긴 답을 미리 뺀 values를 넘길 때, 빼기 전의 응답 수 */
+  count?: number;
+  /** 화면에서 숨긴 답. null이면 아직 읽는 중 */
+  hidden: string[] | null;
   /** 객관식 차트 모양 */
   view: ChoiceView;
-  disabled: boolean;
-  onPick: () => void;
+  /** 강의실 화면에 떠 있다. */
+  shown?: boolean;
+  problem?: string | null;
+  disabled?: boolean;
+  onPick?: () => void;
 }) {
-  // 다시 투표했으면 마지막 결과를 보이고, 처음 결과와의 비교는 크게 볼 때 보인다.
-  const place = answersId(question.id, question.revoted ? 2 : 1);
-  const { values, failed } = useAnswers(code, place);
-
   function result() {
-    if (failed) {
+    if (problem) {
       return (
         <p role="alert" className="font-semibold text-danger">
-          결과를 불러오지 못했습니다. 화면을 새로고침해 주세요.
+          {problem}
         </p>
       );
     }
     if (question.type === 'choice') {
-      return <Choices options={question.options} values={values} correct={correct} view={view} />;
+      return <Choices options={question.options} values={values} correct={question.answer} view={view} />;
     }
     if (question.type === 'scale') return <Scale values={values} />;
-    return <Words code={code} questionId={place} values={values} />;
+    return <Words values={values} hidden={hidden} />;
   }
 
+  const title = `${number}. ${question.text}`;
   return (
     <li
-      className={`relative flex min-w-0 flex-col gap-3 rounded-2xl border-2 p-3 transition-colors focus-within:border-accent sm:p-5 ${
-        shown ? 'border-accent bg-accent-wash' : 'border-line bg-surface hover:border-accent'
+      className={`relative flex min-w-0 flex-col gap-3 rounded-2xl border-2 p-3 transition-colors focus-within:border-accent sm:p-4 ${
+        shown ? 'border-accent bg-accent-wash' : `border-line bg-surface ${onPick && !disabled ? 'hover:border-accent' : ''}`
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 text-base font-semibold text-ink-soft">
         <span className="tabular-nums">
-          응답 {values.length}명{question.revoted && ' · 다시 투표함'}
+          응답 {count}명{question.revoted && ' · 다시 투표함'}
         </span>
         {shown && <span className="text-accent-deep">강의실에 표시 중</span>}
       </div>
-      <h2 className="text-lg leading-snug font-bold sm:text-xl">
-        {/* 누르는 자리를 칸 전체로 넓힌다. */}
-        <button
-          type="button"
-          aria-pressed={shown}
-          disabled={disabled}
-          onClick={onPick}
-          className="line-clamp-3 w-full text-left after:absolute after:inset-0 after:rounded-2xl"
-        >
-          {number}. {question.text}
-        </button>
-      </h2>
+      <h3 className="text-lg leading-snug font-bold">
+        {onPick ? (
+          // 누르는 자리를 칸 전체로 넓힌다.
+          <button
+            type="button"
+            aria-pressed={shown}
+            disabled={disabled}
+            onClick={onPick}
+            className="line-clamp-3 w-full text-left after:absolute after:inset-0 after:rounded-2xl"
+          >
+            {title}
+          </button>
+        ) : (
+          title
+        )}
+      </h3>
       {result()}
     </li>
   );
@@ -160,15 +164,7 @@ function Scale({ values }: { values: AnswerValue[] }) {
 }
 
 /** 많이 나온 답을 크게 적는다. 숨긴 답은 여기에도 나오지 않는다. */
-function Words({ code, questionId, values }: { code: string; questionId: string; values: AnswerValue[] }) {
-  const { hidden, failed } = useHiddenWords(code, questionId);
-  if (failed) {
-    return (
-      <p role="alert" className="font-semibold text-danger">
-        결과를 불러오지 못했습니다. 화면을 새로고침해 주세요.
-      </p>
-    );
-  }
+export function Words({ values, hidden }: { values: AnswerValue[]; hidden: string[] | null }) {
   if (!hidden) return <p className="text-ink-soft">불러오는 중</p>;
   const words = tallyWords(values).filter((word) => !hidden.includes(word.key));
   if (words.length === 0) return <p className="text-ink-soft">보여 줄 답이 없습니다.</p>;

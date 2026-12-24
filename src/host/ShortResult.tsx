@@ -59,7 +59,7 @@ export function ShortResult({
               숨긴 답 {hiddenCount}개 다시 보이기
             </button>
           )}
-          <ViewSwitch label="결과 모양" options={VIEWS} value={view} onChange={setView} />
+          {!readOnly && <ViewSwitch label="결과 모양" options={VIEWS} value={view} onChange={setView} />}
         </div>
       </div>
       {error && (

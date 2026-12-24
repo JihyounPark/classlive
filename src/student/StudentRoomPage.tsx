@@ -9,9 +9,9 @@ import { useOnline } from '../ui/useOnline';
 import { AnswerForm } from './AnswerForm';
 import { hasEntered, rememberEntry } from './entered';
 
-/** 입장을 마감한 뒤에는 먼저 들어온 휴대폰만 계속 쓴다. */
+/** 입장을 마감했거나 선생님이 나간 뒤에는 먼저 들어온 휴대폰만 계속 쓴다. */
 const mayEnter = (code: string, entry: Entry) =>
-  entry === 'open' || (entry === 'locked' && hasEntered(code));
+  entry === 'open' || ((entry === 'locked' || entry === 'left') && hasEntered(code));
 
 export function StudentRoomPage() {
   const { code = '' } = useParams();
@@ -78,6 +78,15 @@ function StudentRoom({ code, state }: { code: string; state: RoomState }) {
       <Message title="입장이 마감되었습니다">
         <p className="text-lg text-balance text-ink-soft">
           들어오려면 선생님께 말씀해 주세요. 입장을 다시 열면 이 화면이 저절로 바뀝니다.
+        </p>
+      </Message>
+    );
+  }
+  if (room.entry === 'left') {
+    return (
+      <Message title="잠시 쉬고 있습니다">
+        <p className="text-lg text-balance text-ink-soft">
+          선생님이 방을 다시 열면 이 화면에서 저절로 이어집니다. 지금은 화면을 닫아도 됩니다.
         </p>
       </Message>
     );

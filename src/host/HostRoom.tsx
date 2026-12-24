@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { backend, type RoomState } from '../data';
 import { useOwnRoom } from '../data/hooks';
@@ -7,13 +7,13 @@ import { RoomProblem } from '../ui/RoomProblem';
 import { Message } from '../ui/Message';
 import { Classroom } from './Classroom';
 import { Editor } from './Editor';
-import { GroupResults } from './GroupResults';
-import { Lobby } from './Lobby';
+import { ClosedRoom } from './ClosedRoom';
+import { Panel } from './Panel';
 import { PracticePage } from '../practice/PracticePage';
-import { Stage } from './Stage';
+import { SECONDARY } from './buttons';
 import { useWakeLock } from './useWakeLock';
 
-type View = 'room' | 'results' | 'edit' | 'practice' | 'screen';
+type View = 'room' | 'edit' | 'practice' | 'screen';
 
 export function HostRoom({ code, view }: { code: string; view: View }) {
   useWakeLock();
@@ -34,9 +34,23 @@ function RoomView({ code, view, state }: { code: string; view: View; state: Room
     if (ready) backend.rememberRoom(code).catch(() => {});
   }, [ready, code]);
 
+  /** 나가거나 끝내는 중. 다 정리될 때까지 다른 화면을 비치지 않는다. */
+  const [leaving, setLeaving] = useState<{ how: 'leaveRoom' | 'endRoom'; failed: boolean } | null>(null);
+  const leave = async (how: 'leaveRoom' | 'endRoom') => {
+    setLeaving({ how, failed: false });
+    try {
+      await backend[how](code);
+      navigate(`/host/previous/${code}`);
+    } catch (reason) {
+      console.error(reason);
+      setLeaving({ how, failed: true });
+    }
+  };
+
   // 문제를 진행하지 않는 동안 입장한 학생을 센다. 강의실 화면은 보기만 한다.
+  const enterable = ready && (state.room.entry === 'open' || state.room.entry === 'locked');
   const idle =
-    ready && !state.stale && view !== 'screen' && !state.room.live && !state.room.lobby && state.room.entry !== 'ended';
+    enterable && !leaving && !state.stale && view !== 'screen' && !state.room.live && !state.room.lobby;
   useEffect(() => {
     if (idle) backend.openLobby(code).catch(() => {});
   }, [idle, code]);
@@ -52,7 +66,7 @@ function RoomView({ code, view, state }: { code: string; view: View; state: Room
           없는 방이거나 다른 계정으로 만든 방입니다. 번호와 로그인한 계정을 확인해 주세요.
         </p>
         <Link
-          to="/host/rooms"
+          to="/host/previous"
           className="mt-2 flex h-14 items-center rounded-2xl bg-accent px-8 text-lg font-bold text-white"
         >
           방 목록 보기
@@ -63,26 +77,21 @@ function RoomView({ code, view, state }: { code: string; view: View; state: Room
 
   const { room } = state;
   if (view === 'screen') return <Classroom room={room} />;
-  const results = `/host/${code}/results`;
-  if (view === 'results' && (!room.live || room.live.review)) {
-    return <GroupResults room={room} live={room.live} onLeave={() => void navigate(`/host/${code}`)} />;
+  if (leaving) {
+    return leaving.failed ? (
+      <Message title="방을 다 정리하지 못했습니다">
+        <p className="text-lg text-ink-soft">인터넷 연결을 확인하고 다시 눌러 주세요. 받은 답은 그대로 있습니다.</p>
+        <button type="button" className={SECONDARY} onClick={() => void leave(leaving.how)}>
+          다시 하기
+        </button>
+      </Message>
+    ) : (
+      <Message title="방을 정리하는 중" />
+    );
   }
-  // 결과를 띄워 둔 채 방을 다시 열면 모아 보던 화면으로 돌아간다.
-  if (room.live?.review) return <Navigate to={results} replace />;
-  if (!room.live) {
-    if (view === 'edit') return <Editor room={room} />;
-    if (view === 'practice') return <PracticePage room={room} />;
-    return <Lobby room={room} />;
-  }
-  // 진행 중인 문제가 있으면 편집이나 연습 대신 공유 화면으로 간다.
-  // 그룹을 완료하는 순간에는 문제가 내려갈 때까지 잠깐 이 화면이 남는다.
-  if (view !== 'room' && view !== 'results') return <Navigate to={`/host/${code}`} replace />;
-  return (
-    <Stage
-      key={room.live.questionId}
-      room={room}
-      live={room.live}
-      onComplete={() => void navigate(results)}
-    />
-  );
+  // 답을 받는 중에는 편집이나 연습 대신 제어판으로 간다.
+  if (view === 'edit') return room.live?.open ? <Navigate to={`/host/${code}`} replace /> : <Editor room={room} />;
+  if (room.entry === 'left' || room.entry === 'ended') return <ClosedRoom room={room} />;
+  if (view === 'practice') return room.live ? <Navigate to={`/host/${code}`} replace /> : <PracticePage room={room} />;
+  return <Panel room={room} onLeave={leave} />;
 }

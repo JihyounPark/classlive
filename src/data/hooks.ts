@@ -5,6 +5,7 @@ import {
   type AnswerState,
   type AnswerValue,
   type Library,
+  type QuestionResult,
   type RoomBackend,
   type RoomState,
   type SavedQuestion,
@@ -109,6 +110,27 @@ export function useLibrary() {
   const [failed, setFailed] = useState(false);
   useEffect(() => backend.watchLibrary(setLibrary, () => setFailed(true)), []);
   return { library, failed };
+}
+
+/** 여러 방의 결과를 한 번에 읽는다. 방은 열지 않는다. null이면 아직 읽는 중 */
+export function useResults(codes: string[]) {
+  const [results, setResults] = useState<Map<string, QuestionResult[]> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const key = codes.join(' ');
+  useEffect(() => {
+    let current = true;
+    setResults(null);
+    setFailed(false);
+    const list = key ? key.split(' ') : [];
+    Promise.all(list.map(async (code) => [code, await backend.readResults(code)] as const)).then(
+      (all) => current && setResults(new Map(all)),
+      () => current && setFailed(true),
+    );
+    return () => {
+      current = false;
+    };
+  }, [key]);
+  return { results, failed };
 }
 
 /** questions가 null이면 아직 읽는 중 */
