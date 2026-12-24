@@ -30,13 +30,13 @@ export function ConfirmStep({
       onClose();
     });
   return (
-    <Dialog label={title} onClose={() => !busy && onClose()} className="max-w-lg">
+    <Dialog label={title} onClose={() => !busy && onClose()} className={other ? 'max-w-2xl' : 'max-w-lg'}>
       <h2 className="text-2xl font-bold">{title}</h2>
       <p className="mt-3 text-lg">{text}</p>
       <p role="alert" className="mt-2 text-lg font-semibold text-danger empty:hidden">
         {error}
       </p>
-      <div className="mt-6 flex flex-wrap justify-end gap-3 max-sm:grid">
+      <div className="mt-6 flex flex-wrap justify-end gap-3 max-sm:grid max-sm:justify-stretch">
         <button type="button" className={SECONDARY} disabled={busy} onClick={onClose}>
           {cancel}
         </button>

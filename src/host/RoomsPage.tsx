@@ -132,7 +132,7 @@ export function RoomsPage() {
               className={`${FIELD} mt-2 h-14`}
             />
             <p className="mt-2 text-base text-ink-soft">
-              학생 화면에도 보이는 이름입니다. 만들면 첫 방이 바로 열리고, 다음부터는 이전 방에서 이 기본틀로 새 방을 엽니다.
+              학생 화면에도 보입니다. 다음부터는 이전 방에서 이 기본틀로 새 방을 엽니다.
             </p>
             {same && (
               <p role="alert" className="mt-2 text-lg font-semibold text-danger">
@@ -155,7 +155,7 @@ export function RoomsPage() {
               className={`${FIELD} mt-2 h-14`}
             />
             <p className="mt-2 text-base text-ink-soft">
-              지금 여는 첫 방의 이름입니다. 비워 두면 연 날짜와 시각이 이름이 됩니다. 학생에게는 보이지 않습니다.
+              학생에게는 보이지 않습니다. 비워 두면 연 날짜와 시각이 이름이 됩니다.
             </p>
             <button type="submit" disabled={!name || busy || same !== undefined} className={`${PRIMARY} mt-3 w-full px-3!`}>
               {busy ? '만드는 중' : picked.length ? `문제 ${picked.length}개로 방 만들기` : '방 만들기'}
