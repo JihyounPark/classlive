@@ -1,6 +1,7 @@
 import type { LibraryQuestion } from '../data';
 import { SMALL } from './buttons';
 import { move } from './pick';
+import { t } from '../i18n';
 
 /** 고른 문제의 순서를 바꾼다. */
 export function OrderedQuestions({
@@ -27,7 +28,7 @@ export function OrderedQuestions({
           <button
             type="button"
             className={`${SMALL} shrink-0`}
-            aria-label={`${index + 1}번 문제 위로`}
+            aria-label={t('{1}번 문제 위로', index + 1)}
             disabled={index === 0}
             onClick={() => onChange(move(ids, index, -1))}
           >
@@ -36,7 +37,7 @@ export function OrderedQuestions({
           <button
             type="button"
             className={`${SMALL} shrink-0`}
-            aria-label={`${index + 1}번 문제 아래로`}
+            aria-label={t('{1}번 문제 아래로', index + 1)}
             disabled={index === questions.length - 1}
             onClick={() => onChange(move(ids, index, 1))}
           >

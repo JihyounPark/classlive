@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 /** 띄어쓰기나 대소문자만 다른 이름은 목록에서 구별하기 어려우므로 같은 이름으로 본다. */
 const titleKey = (title: string) => title.normalize('NFC').replace(/\s+/g, '').toLowerCase();
 
@@ -14,6 +16,6 @@ export function findSameTitle<T extends { title: string; setId: string }>(
 /** 이름을 정하지 않은 기본틀의 이름. 설문1부터 세어 이미 있는 번호는 건너뛴다. */
 export function nextTitle(rooms: { title: string; setId: string }[]): string {
   let number = 1;
-  while (findSameTitle(rooms, `설문${number}`)) number++;
-  return `설문${number}`;
+  while (findSameTitle(rooms, t('설문{1}', number))) number++;
+  return t('설문{1}', number);
 }

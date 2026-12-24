@@ -11,8 +11,9 @@ import { readSettings, rememberSettings } from './room-settings';
 import { SettingsFields } from './SettingsFields';
 import { useAction } from './useAction';
 import { useHideContent } from './useHideContent';
-import { SAME_TITLE } from './room-sets';
+import { sameTitle } from './room-sets';
 import { usePicks } from './usePicks';
+import { t } from '../i18n';
 
 /** 문제 내기: 만들어 둔 문제를 골라 방을 만든다. 투표 중에 잠깐 나온 방이 있으면 맨 위에 보인다. */
 export function RoomsPage() {
@@ -47,8 +48,8 @@ export function RoomsPage() {
       async () => navigate(`/host/${await backend.createRoom(name, roomName.trim(), picked, settings)}`),
       (reason) =>
         reason instanceof SameTitleError
-          ? SAME_TITLE
-          : '방을 만들지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.',
+          ? sameTitle()
+          : t('방을 만들지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.'),
     );
   }
 
@@ -56,39 +57,34 @@ export function RoomsPage() {
     <div className="min-h-dvh">
       <HostHeader page="rooms" />
       <main className="mx-auto max-w-[110rem] px-5 py-4 md:px-7 md:py-5">
-        <h1 className="sr-only">문제 내기</h1>
+        <h1 className="sr-only">{t('문제 내기')}</h1>
         {failed && (
-          <p role="alert" className="mb-3 text-lg font-semibold text-danger">
-            만들어 둔 문제와 방을 읽지 못했습니다. 화면을 새로고침해 주세요.
-          </p>
+          <p role="alert" className="mb-3 text-lg font-semibold text-danger">{t('만들어 둔 문제와 방을 읽지 못했습니다. 화면을 새로고침해 주세요.')}</p>
         )}
         {library && <LiveRooms rooms={library.rooms} />}
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[clamp(18rem,26vw,24rem)_minmax(0,1fr)] xl:grid-cols-[clamp(18rem,23vw,24rem)_minmax(0,1fr)_clamp(18rem,22vw,24rem)]">
           <section className={CARD}>
-            <h2 className="mb-3 text-xl font-bold">1. 문제 고르기</h2>
+            <h2 className="mb-3 text-xl font-bold">{t('1. 문제 고르기')}</h2>
             {library && <GroupPicker library={library} picks={picks} hidden={hidden} onChange={setPicks} />}
-            {!library && !failed && <p className="text-lg text-ink-soft">불러오는 중</p>}
+            {!library && !failed && <p className="text-lg text-ink-soft">{t('불러오는 중')}</p>}
           </section>
 
           <div className="grid min-w-0 grid-cols-1 gap-4">
             <section className={CARD}>
               <div className="flex flex-wrap items-center justify-between gap-x-4">
-                <h2 className="text-xl font-bold">
-                  2. 낼 문제 정리{' '}
+                <h2 className="text-xl font-bold">{t('2. 낼 문제 정리')}{' '}
                   {listed.length > 0 && (
-                    <span className="text-accent-deep tabular-nums">
-                      {picked.length} / {listed.length}개
-                    </span>
+                    <span className="text-accent-deep tabular-nums">{t('{1} / {2}개', picked.length, listed.length)}</span>
                   )}
                 </h2>
                 <button type="button" className={LINK} onClick={() => setHidden(!hidden)}>
-                  {hidden ? '내용 보이기' : '내용 가리기'}
+                  {hidden ? t('내용 보이기') : t('내용 가리기')}
                 </button>
               </div>
               <p className="mt-1 mb-2 text-base text-ink-soft">
                 {listed.length > 0
-                  ? '체크한 문제만 냅니다. ✕를 누르면 이 목록에서만 빠집니다. 문제를 누르면 아래에 미리보기가 나옵니다.'
-                  : '문제를 골라 “넣기”를 누르면 여기에 나타납니다.'}
+                  ? t('체크한 문제만 냅니다. ✕를 누르면 이 목록에서만 빠집니다. 문제를 누르면 아래에 미리보기가 나옵니다.')
+                  : t('문제를 골라 “넣기”를 누르면 여기에 나타납니다.')}
               </p>
               <PickedRows
                 rows={listed}
@@ -115,11 +111,9 @@ export function RoomsPage() {
           </div>
 
           <form onSubmit={create} className={`${CARD} lg:col-start-2 xl:col-start-3`}>
-            <h2 className="mb-3 text-xl font-bold">3. 퀴즈 설정</h2>
+            <h2 className="mb-3 text-xl font-bold">{t('3. 퀴즈 설정')}</h2>
             <SettingsFields settings={settings} onChange={choose} />
-            <label htmlFor="title" className="mt-5 block text-lg font-semibold">
-              기본틀 이름
-            </label>
+            <label htmlFor="title" className="mt-5 block text-lg font-semibold">{t('기본틀 이름')}</label>
             <input
               id="title"
               value={title ?? defaultTitle}
@@ -131,34 +125,26 @@ export function RoomsPage() {
               placeholder={defaultTitle}
               className={`${FIELD} mt-2 h-14`}
             />
-            <p className="mt-2 text-base text-ink-soft">
-              학생 화면에도 보입니다. 다음부터는 이전 방에서 이 기본틀로 새 방을 엽니다.
-            </p>
+            <p className="mt-2 text-base text-ink-soft">{t('학생 화면에도 보입니다. 다음부터는 이전 방에서 이 기본틀로 새 방을 엽니다.')}</p>
             {same && (
               <p role="alert" className="mt-2 text-lg font-semibold text-danger">
-                {SAME_TITLE}{' '}
-                <Link to={`/host/previous/${same.setId}`} className="inline-block py-1 text-accent-deep underline underline-offset-4">
-                  있는 기본틀로 방 열기
-                </Link>
+                {sameTitle()}{' '}
+                <Link to={`/host/previous/${same.setId}`} className="inline-block py-1 text-accent-deep underline underline-offset-4">{t('있는 기본틀로 방 열기')}</Link>
               </p>
             )}
-            <label htmlFor="room-name" className="mt-5 block text-lg font-semibold">
-              방 이름 (분반)
-            </label>
+            <label htmlFor="room-name" className="mt-5 block text-lg font-semibold">{t('방 이름 (분반)')}</label>
             <input
               id="room-name"
               value={roomName}
               onChange={(event) => setRoomName(event.target.value)}
               maxLength={40}
               autoComplete="off"
-              placeholder="예: 가반"
+              placeholder={t('예: 가반')}
               className={`${FIELD} mt-2 h-14`}
             />
-            <p className="mt-2 text-base text-ink-soft">
-              학생에게는 보이지 않습니다. 비워 두면 연 날짜와 시각이 이름이 됩니다.
-            </p>
+            <p className="mt-2 text-base text-ink-soft">{t('학생에게는 보이지 않습니다. 비워 두면 연 날짜와 시각이 이름이 됩니다.')}</p>
             <button type="submit" disabled={!name || busy || same !== undefined} className={`${PRIMARY} mt-3 w-full px-3!`}>
-              {busy ? '만드는 중' : picked.length ? `문제 ${picked.length}개로 방 만들기` : '방 만들기'}
+              {busy ? t('만드는 중') : picked.length ? t('문제 {1}개로 방 만들기', picked.length) : t('방 만들기')}
             </button>
             {error && (
               <p role="alert" className="mt-3 text-lg font-semibold text-danger">

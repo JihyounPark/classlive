@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import type { AnswerValue } from '../data';
 import { tallyScale } from './tally';
+import { t } from '../i18n';
 
 /** 1~5점 분포를 세로 막대로 보이고 평균을 함께 적는다. */
 export function ScaleResult({
@@ -17,20 +18,17 @@ export function ScaleResult({
   return (
     <div className="flex flex-1 flex-col justify-center gap-4">
       {showResult && (
-        <p className="text-center text-2xl font-semibold">
-          평균{' '}
+        <p className="text-center text-2xl font-semibold">{t('평균')}{' '}
           <strong data-testid="average" className="text-5xl tabular-nums">
             {average === null ? '-' : average.toFixed(1)}
-          </strong>
-          점
-        </p>
+          </strong>{t('점')}</p>
       )}
       <ol className="mx-auto grid w-full max-w-5xl grid-cols-5 gap-2 @2xl:gap-6">
         {rows.map((row, index) => (
           <li key={index} className="flex min-w-0 flex-col items-center gap-2">
             {showResult && (
               <>
-                <p className="text-2xl font-bold tabular-nums @2xl:text-3xl">{row.count}명</p>
+                <p className="text-2xl font-bold tabular-nums @2xl:text-3xl">{t('{1}명', row.count)}</p>
                 <div className="flex h-[min(22vh,16rem)] w-full items-end border-b-2 border-line">
                   <motion.div
                     className="w-full rounded-t-[4px] bg-bar"

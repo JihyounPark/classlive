@@ -5,13 +5,14 @@ import { LINK, PRIMARY, SECONDARY, SMALL } from './buttons';
 import { insertTicked, move, removeRow, tickAll, tickOne, toggleRow, ungroupedQuestions, type Picks } from './pick';
 import { TYPE_NAMES } from './question-types';
 import { TimeSelect } from './TimeSelect';
+import { t } from '../i18n';
 
 export const BOX = 'size-6 shrink-0 accent-accent';
 
 /** 이미 넣은 문제에 체크상자 대신 두는 표시 */
 function Added() {
   return (
-    <span role="img" aria-label="이미 넣음" className="grid size-6 shrink-0 place-items-center text-lg font-bold text-open">
+    <span role="img" aria-label={t('이미 넣음')} className="grid size-6 shrink-0 place-items-center text-lg font-bold text-open">
       ✓
     </span>
   );
@@ -42,8 +43,8 @@ function GroupBox({
   }, [partly]);
 
   const counts = [
-    added > 0 && (left === 0 ? `${added}개 모두 넣음` : `${added}개 넣음`),
-    ticked > 0 ? `${ticked} / ${left}개` : added === 0 && `${ids.length}개`,
+    added > 0 && (left === 0 ? t('{1}개 모두 넣음', added) : t('{1}개 넣음', added)),
+    ticked > 0 ? t('{1} / {2}개', ticked, left) : added === 0 && t('{1}개', ids.length),
   ].filter(Boolean);
   const done = ids.length > 0 && left === 0;
   return (
@@ -55,7 +56,7 @@ function GroupBox({
           <input
             ref={box}
             type="checkbox"
-            aria-label={`${title} 전체`}
+            aria-label={t('{1} 전체', title)}
             className={BOX}
             disabled={ids.length === 0}
             checked={ticked > 0 && ticked === left}
@@ -76,12 +77,12 @@ function GroupBox({
         </button>
       </div>
       {open && (
-        <ul aria-label={`${title} 문제`} className="max-h-96 overflow-y-auto">
+        <ul aria-label={t('{1} 문제', title)} className="max-h-96 overflow-y-auto">
           {questions.map((question, index) => {
             const inside = picks.rows.includes(question.id);
             const name = (
               <span className={`min-w-0 flex-1 text-base leading-snug font-semibold ${inside ? 'text-ink-soft' : ''}`}>
-                {hidden ? `문제 ${index + 1} (내용 가림)` : question.text}
+                {hidden ? t('문제 {1} (내용 가림)', index + 1) : question.text}
               </span>
             );
             const row = 'flex min-h-12 items-center gap-3 border-t border-line py-2 pr-3 pl-7';
@@ -130,10 +131,8 @@ export function GroupPicker({
   if (questions.length === 0) {
     return (
       <div>
-        <p className="text-lg text-ink-soft">아직 만들어 둔 문제가 없습니다.</p>
-        <Link to="/host/questions" className={`${SECONDARY} mt-3 inline-flex items-center`}>
-          문제 만들러 가기
-        </Link>
+        <p className="text-lg text-ink-soft">{t('아직 만들어 둔 문제가 없습니다.')}</p>
+        <Link to="/host/questions" className={`${SECONDARY} mt-3 inline-flex items-center`}>{t('문제 만들러 가기')}</Link>
       </div>
     );
   }
@@ -151,7 +150,7 @@ export function GroupPicker({
         />
       ))}
       {loose.length > 0 && (
-        <GroupBox title="그룹에 없는 문제" questions={loose} picks={picks} hidden={hidden} onChange={onChange} />
+        <GroupBox title={t('그룹에 없는 문제')} questions={loose} picks={picks} hidden={hidden} onChange={onChange} />
       )}
       <button
         type="button"
@@ -159,7 +158,7 @@ export function GroupPicker({
         disabled={count === 0}
         onClick={() => onChange(insertTicked(picks))}
       >
-        {count ? `고른 문제 ${count}개 넣기` : '넣을 문제를 체크하세요'}
+        {count ? t('고른 문제 {1}개 넣기', count) : t('넣을 문제를 체크하세요')}
       </button>
     </div>
   );
@@ -194,18 +193,18 @@ export function PickedRows({
 
   return (
     <>
-      <ol aria-label="낼 문제" className="grid grid-cols-1 gap-1">
+      <ol aria-label={t('낼 문제')} className="grid grid-cols-1 gap-1">
         {rows.map((question, index) => {
           const on = !picks.off.includes(question.id);
           if (on) number += 1;
           const seen = question.id === current;
-          const name = hidden ? `문제 ${index + 1} (내용 가림)` : question.text;
+          const name = hidden ? t('문제 {1} (내용 가림)', index + 1) : question.text;
           const text = (
             <>
               <span className={`block text-lg leading-snug font-semibold ${on ? '' : 'text-ink-soft'}`}>{name}</span>
               <span className="block text-base leading-snug text-ink-soft">
                 {TYPE_NAMES[question.type]}
-                {!on && ' · 이번에는 내지 않음'}
+                {!on && t(' · 이번에는 내지 않음')}
               </span>
             </>
           );
@@ -217,7 +216,7 @@ export function PickedRows({
               <div className="flex min-h-12 min-w-0 flex-1 basis-56 items-center gap-3">
                 <input
                   type="checkbox"
-                  aria-label={`${name} 내기`}
+                  aria-label={t('{1} 내기', name)}
                   className={BOX}
                   checked={on}
                   onChange={() => onChange(toggleRow(picks, question.id))}
@@ -243,7 +242,7 @@ export function PickedRows({
                 )}
                 <button
                   type="button"
-                  aria-label={`${index + 1}번째 문제 목록에서 빼기`}
+                  aria-label={t('{1}번째 문제 목록에서 빼기', index + 1)}
                   className="min-h-12 min-w-10 shrink-0 rounded-lg text-xl font-bold text-ink-soft hover:bg-accent-wash lg:hidden"
                   onClick={() => onChange(removeRow(picks, question.id))}
                 >
@@ -252,14 +251,14 @@ export function PickedRows({
               </div>
               <div className={`${controls} ml-auto items-center gap-2`}>
                 <TimeSelect
-                  label={`${index + 1}번째 문제 풀이 시간`}
+                  label={t('{1}번째 문제 풀이 시간', index + 1)}
                   value={question.seconds}
                   onChange={(seconds) => onTime([question.id], seconds)}
                 />
                 <button
                   type="button"
                   className={SMALL}
-                  aria-label={`${index + 1}번째 문제 위로`}
+                  aria-label={t('{1}번째 문제 위로', index + 1)}
                   disabled={index === 0}
                   onClick={() => onChange({ ...picks, rows: move(rows.map(({ id }) => id), index, -1) })}
                 >
@@ -268,7 +267,7 @@ export function PickedRows({
                 <button
                   type="button"
                   className={SMALL}
-                  aria-label={`${index + 1}번째 문제 아래로`}
+                  aria-label={t('{1}번째 문제 아래로', index + 1)}
                   disabled={index === rows.length - 1}
                   onClick={() => onChange({ ...picks, rows: move(rows.map(({ id }) => id), index, 1) })}
                 >
@@ -276,7 +275,7 @@ export function PickedRows({
                 </button>
                 <button
                   type="button"
-                  aria-label={`${index + 1}번째 문제 목록에서 빼기`}
+                  aria-label={t('{1}번째 문제 목록에서 빼기', index + 1)}
                   className="min-h-12 min-w-10 rounded-lg text-xl font-bold text-ink-soft hover:bg-accent-wash max-lg:hidden"
                   onClick={() => onChange(removeRow(picks, question.id))}
                 >
@@ -288,11 +287,9 @@ export function PickedRows({
         })}
       </ol>
       <button type="button" className={`${LINK} mt-2 lg:hidden`} onClick={() => setDetail(!detail)}>
-        {detail ? '시간과 순서 접기' : '시간과 순서 바꾸기'}
+        {detail ? t('시간과 순서 접기') : t('시간과 순서 바꾸기')}
       </button>
-      <label className={`${controls} mt-3 flex-wrap items-center justify-end gap-3 text-lg text-ink-soft`}>
-        풀이 시간 한꺼번에 바꾸기
-        <TimeSelect
+      <label className={`${controls} mt-3 flex-wrap items-center justify-end gap-3 text-lg text-ink-soft`}>{t('풀이 시간 한꺼번에 바꾸기')}<TimeSelect
           value={common.size === 1 ? [...common][0]! : undefined}
           onChange={(seconds) => onTime(rows.map(({ id }) => id), seconds)}
           className="text-ink"

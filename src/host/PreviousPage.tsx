@@ -10,16 +10,17 @@ import { HostHeader } from './HostHeader';
 import { forgetLastRoom, readLastRoom } from './last-room';
 import { MoreMenu } from './MoreMenu';
 import { PreviewDialog } from './PreviewDialog';
-import { findSet, groupRooms, openedText, roomName, SAME_TITLE, type RoomSet } from './room-sets';
+import { findSet, groupRooms, openedText, roomName, sameTitle, type RoomSet } from './room-sets';
 import { Chip } from './Step';
 import { useAction } from './useAction';
+import { t } from '../i18n';
 
 const COMPACT = 'min-h-12! px-4! text-lg! inline-flex items-center justify-center';
 
 const STATES = {
-  open: { tone: 'good', label: '열려 있는 방' },
-  left: { tone: 'blue', label: '나간 방' },
-  ended: { tone: 'plain', label: '끝난 방' },
+  open: { tone: 'good', get label() { return t('열려 있는 방'); } },
+  left: { tone: 'blue', get label() { return t('나간 방'); } },
+  ended: { tone: 'plain', get label() { return t('끝난 방'); } },
 } as const;
 
 /** 이전 방: 기본틀로 분반마다 방을 새로 열고, 나간 방을 잇거나 끝내고, 결과를 본다. */
@@ -50,19 +51,17 @@ export function PreviousPage({ code }: { code: string | null }) {
     <div className="min-h-dvh">
       <HostHeader page="previous" />
       <main className="mx-auto grid max-w-[110rem] grid-cols-1 items-start gap-4 px-5 py-4 md:px-7 md:py-5 lg:grid-cols-[clamp(17rem,24vw,23rem)_minmax(0,1fr)]">
-        <h1 className="sr-only">이전 방</h1>
+        <h1 className="sr-only">{t('이전 방')}</h1>
         {failed && (
-          <p role="alert" className="text-lg font-semibold text-danger lg:col-span-2">
-            방 목록을 읽지 못했습니다. 화면을 새로고침해 주세요.
-          </p>
+          <p role="alert" className="text-lg font-semibold text-danger lg:col-span-2">{t('방 목록을 읽지 못했습니다. 화면을 새로고침해 주세요.')}</p>
         )}
         <section className={`${CARD} ${chosen ? 'max-lg:hidden' : ''}`}>
-          <h2 className="text-xl font-bold">기본틀 {library && `${sets.length}개`}</h2>
-          {!library && !failed && <p className="mt-2 text-lg text-ink-soft">불러오는 중</p>}
+          <h2 className="text-xl font-bold">{t('기본틀')}{' '}{library && t('{1}개', sets.length)}</h2>
+          {!library && !failed && <p className="mt-2 text-lg text-ink-soft">{t('불러오는 중')}</p>}
           {library && sets.length === 0 && (
-            <p className="mt-2 text-lg text-ink-soft">“문제 내기”에서 방을 만들면 그 문제가 기본틀로 여기에 남습니다.</p>
+            <p className="mt-2 text-lg text-ink-soft">{t('“문제 내기”에서 방을 만들면 그 문제가 기본틀로 여기에 남습니다.')}</p>
           )}
-          <ul aria-label="기본틀" className="mt-3 grid grid-cols-1 gap-2.5">
+          <ul aria-label={t('기본틀')} className="mt-3 grid grid-cols-1 gap-2.5">
             {sets.map((set) => (
               <li key={set.id} className="flex items-center gap-2">
                 <Link
@@ -72,17 +71,16 @@ export function PreviousPage({ code }: { code: string | null }) {
                 >
                   <span className="block text-lg leading-snug font-bold">{set.title}</span>
                   <span className="block text-base text-ink-soft">
-                    {set.size !== null && `문제 ${set.size}개 · `}연 방 {set.rooms.length}개
+                    {set.size !== null && t('문제 {1}개 · ', set.size)}
+                    {t('연 방 {1}개', set.rooms.length)}
                   </span>
                 </Link>
                 <button
                   type="button"
-                  aria-label={`${set.title} 기본틀 삭제`}
+                  aria-label={t('{1} 기본틀 삭제', set.title)}
                   className={`${SMALL} shrink-0 text-danger`}
                   onClick={() => setDeletingId(set.id)}
-                >
-                  삭제
-                </button>
+                >{t('삭제')}</button>
               </li>
             ))}
           </ul>
@@ -105,22 +103,20 @@ function OpenByCode() {
   }
   return (
     <details className="mt-3">
-      <summary className="min-h-12 cursor-pointer py-2 text-lg font-semibold text-accent-deep">번호로 열기</summary>
+      <summary className="min-h-12 cursor-pointer py-2 text-lg font-semibold text-accent-deep">{t('번호로 열기')}</summary>
       <form className="flex gap-2" onSubmit={open}>
         <input
-          aria-label="목록에 없는 방 번호"
+          aria-label={t('목록에 없는 방 번호')}
           value={code}
           onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
           inputMode="numeric"
           autoComplete="off"
-          placeholder="방 번호"
+          placeholder={t('방 번호')}
           className={`${FIELD} h-14 min-w-0 flex-1`}
         />
-        <button type="submit" disabled={!isRoomCode(code)} className={`${SECONDARY} shrink-0 px-5!`}>
-          열기
-        </button>
+        <button type="submit" disabled={!isRoomCode(code)} className={`${SECONDARY} shrink-0 px-5!`}>{t('열기')}</button>
       </form>
-      <p className="mt-2 text-base text-ink-soft">한 번 열면 다음부터 위 목록에 나타납니다.</p>
+      <p className="mt-2 text-base text-ink-soft">{t('한 번 열면 다음부터 위 목록에 나타납니다.')}</p>
     </details>
   );
 }
@@ -132,15 +128,19 @@ function DeleteSet({ set, onClose }: { set: RoomSet; onClose: () => void }) {
   const open = set.rooms.filter(({ state }) => state === 'open').length;
   return (
     <ConfirmDelete
-      title={`"${set.title}" 기본틀을 지울까요?`}
-      confirm="기본틀 지우기"
+      title={t('"{1}" 기본틀을 지울까요?', set.title)}
+      confirm={t('기본틀 지우기')}
       count={async () =>
         (await Promise.all(codes.map((code) => backend.countAnswers(code)))).reduce((sum, n) => sum + n, 0)
       }
       describe={(answers) =>
-        `이 기본틀로 연 방 ${codes.length}개와 받은 답 ${answers}개, 결과가 모두 지워집니다.${
-          open ? ` 열려 있는 방 ${open}개도 닫힙니다.` : ''
-        } “문제 만들기”에 있는 문제는 그대로 남습니다.`
+        [
+          t('이 기본틀로 연 방 {1}개와 받은 답 {2}개, 결과가 모두 지워집니다.', codes.length, answers),
+          open > 0 && t('열려 있는 방 {1}개도 닫힙니다.', open),
+          t('“문제 만들기”에 있는 문제는 그대로 남습니다.'),
+        ]
+          .filter(Boolean)
+          .join(' ')
       }
       onConfirm={async () => {
         for (const code of codes) await backend.deleteRoom(code);
@@ -156,17 +156,15 @@ function SetPreview({ code, onClose }: { code: string; onClose: () => void }) {
   const { questions, failed } = useQuestions(code);
   if (questions?.length) return <PreviewDialog questions={questions} onClose={onClose} />;
   return (
-    <Dialog label="문제 미리보기" onClose={onClose}>
+    <Dialog label={t('문제 미리보기')} onClose={onClose}>
       <p role={failed ? 'alert' : undefined} className="text-lg">
         {failed
-          ? '문제를 읽지 못했습니다. 창을 닫고 다시 눌러 주세요.'
+          ? t('문제를 읽지 못했습니다. 창을 닫고 다시 눌러 주세요.')
           : questions
-            ? '이 기본틀에는 문제가 없습니다.'
-            : '불러오는 중'}
+            ? t('이 기본틀에는 문제가 없습니다.')
+            : t('불러오는 중')}
       </p>
-      <button type="button" className={`${SECONDARY} mt-6`} onClick={onClose}>
-        닫기
-      </button>
+      <button type="button" className={`${SECONDARY} mt-6`} onClick={onClose}>{t('닫기')}</button>
     </Dialog>
   );
 }
@@ -192,12 +190,12 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
     if (asking.kind === 'copy') {
       return (
         <NameDialog
-          title="새로 열기"
-          text="같은 문제로 방을 하나 더 엽니다. 학생이 입장할 번호가 새로 나오고, 이미 연 방들은 그대로 있습니다."
-          label="방 이름 (분반)"
-          placeholder="예: 가반"
-          note="비워 두면 연 날짜와 시각이 이름이 됩니다. 학생에게는 보이지 않습니다."
-          confirm="방 열기"
+          title={t('새로 열기')}
+          text={t('같은 문제로 방을 하나 더 엽니다. 학생이 입장할 번호가 새로 나오고, 이미 연 방들은 그대로 있습니다.')}
+          label={t('방 이름 (분반)')}
+          placeholder={t('예: 가반')}
+          note={t('비워 두면 연 날짜와 시각이 이름이 됩니다. 학생에게는 보이지 않습니다.')}
+          confirm={t('방 열기')}
           onSave={async (name) => navigate(`/host/${await backend.openCopy(set.id, name)}`)}
           onClose={close}
         />
@@ -207,12 +205,12 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
     if (asking.kind === 'rename-set') {
       return (
         <NameDialog
-          title="이름 바꾸기"
-          text="이 기본틀로 연 모든 방의 제목이 함께 바뀝니다. 학생 화면에도 보이는 이름입니다."
-          label="기본틀 이름"
+          title={t('이름 바꾸기')}
+          text={t('이 기본틀로 연 모든 방의 제목이 함께 바뀝니다. 학생 화면에도 보이는 이름입니다.')}
+          label={t('기본틀 이름')}
           value={set.title}
           required
-          confirm="바꾸기"
+          confirm={t('바꾸기')}
           onSave={(title) => backend.renameSet(set.id, title)}
           onClose={close}
         />
@@ -225,12 +223,12 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
     if (asking.kind === 'rename') {
       return (
         <NameDialog
-          title="이름 바꾸기"
-          label="방 이름 (분반)"
-          placeholder="예: 가반"
+          title={t('이름 바꾸기')}
+          label={t('방 이름 (분반)')}
+          placeholder={t('예: 가반')}
           value={room.name}
-          note="비워 두면 연 날짜와 시각이 이름이 됩니다. 학생에게는 보이지 않습니다."
-          confirm="바꾸기"
+          note={t('비워 두면 연 날짜와 시각이 이름이 됩니다. 학생에게는 보이지 않습니다.')}
+          confirm={t('바꾸기')}
           onSave={(name) => backend.renameCopy(code, name)}
           onClose={close}
         />
@@ -240,15 +238,15 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
     if (asking.kind === 'clear') {
       return (
         <ConfirmDelete
-          title="답을 모두 지울까요?"
-          confirm="답 지우기"
+          title={t('답을 모두 지울까요?')}
+          confirm={t('답 지우기')}
           count={() => backend.countAnswers(code)}
           describe={(answers) =>
-            `${roomName(room)} 방의 답 ${answers}개와 학생 참여 기록이 지워집니다. 문제는 그대로 남습니다.`
+            t('{1} 방의 답 {2}개와 학생 참여 기록이 지워집니다. 문제는 그대로 남습니다.', roomName(room), answers)
           }
           onConfirm={async () => {
             await backend.clearAnswers(code);
-            setNotice('답을 모두 지웠습니다.');
+            setNotice(t('답을 모두 지웠습니다.'));
           }}
           onClose={close}
         />
@@ -256,13 +254,13 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
     }
     return (
       <ConfirmDelete
-        title={`${roomName(room)} 방을 지울까요?`}
-        confirm="방 지우기"
+        title={t('{1} 방을 지울까요?', roomName(room))}
+        confirm={t('방 지우기')}
         count={() => backend.countAnswers(code)}
-        describe={(answers) => `이 방의 문제와 받은 답 ${answers}개가 모두 지워집니다. ${
+        describe={(answers) => `${t('이 방의 문제와 받은 답 {1}개가 모두 지워집니다.', answers)} ${
             set.rooms.length === 1
-              ? '이 기본틀로 연 마지막 방이라 기본틀도 함께 지워집니다.'
-              : '다른 방은 그대로 남습니다.'
+              ? t('이 기본틀로 연 마지막 방이라 기본틀도 함께 지워집니다.')
+              : t('다른 방은 그대로 남습니다.')
           }`}
         onConfirm={async () => {
           await backend.deleteRoom(code);
@@ -275,39 +273,27 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
 
   return (
     <section aria-label={set.title} className={`${CARD} lg:p-6 ${className}`}>
-      <Link to="/host/previous" className={`${LINK} inline-flex items-center lg:hidden`}>
-        ← 목록으로
-      </Link>
+      <Link to="/host/previous" className={`${LINK} inline-flex items-center lg:hidden`}>{t('← 목록으로')}</Link>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-60">
           <h2 className="text-2xl leading-snug font-bold">{set.title}</h2>
           <p className="flex items-center gap-3 text-lg text-ink-soft">
-            {set.size !== null && `문제 ${set.size}개`}
-            <button type="button" className={`${LINK} min-h-10!`} onClick={() => ask({ kind: 'preview' })}>
-              문제 보기
-            </button>
+            {set.size !== null && t('문제 {1}개', set.size)}
+            <button type="button" className={`${LINK} min-h-10!`} onClick={() => ask({ kind: 'preview' })}>{t('문제 보기')}</button>
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link to={`/host/previous/${set.id}/results`} className={`${SECONDARY} ${COMPACT}`}>
-            모든 결과 보기
-          </Link>
-          <button type="button" className={`${PRIMARY} ${COMPACT}`} onClick={() => ask({ kind: 'copy' })}>
-            새로 열기
-          </button>
-          <MoreMenu label="이 기본틀의 다른 메뉴">
-            <button type="button" onClick={() => ask({ kind: 'rename-set' })}>
-              이름 바꾸기
-            </button>
-            <button type="button" className="text-danger" onClick={() => ask({ kind: 'delete-set' })}>
-              기본틀 삭제
-            </button>
+          <Link to={`/host/previous/${set.id}/results`} className={`${SECONDARY} ${COMPACT}`}>{t('모든 결과 보기')}</Link>
+          <button type="button" className={`${PRIMARY} ${COMPACT}`} onClick={() => ask({ kind: 'copy' })}>{t('새로 열기')}</button>
+          <MoreMenu label={t('이 기본틀의 다른 메뉴')}>
+            <button type="button" onClick={() => ask({ kind: 'rename-set' })}>{t('이름 바꾸기')}</button>
+            <button type="button" className="text-danger" onClick={() => ask({ kind: 'delete-set' })}>{t('기본틀 삭제')}</button>
           </MoreMenu>
         </div>
       </div>
       <p className="mt-4 text-lg">
-        <strong>이 기본틀로 연 방 {set.rooms.length}개</strong>{' '}
-        <span className="text-base text-ink-soft">같은 문제로 분반마다 하나씩 열 수 있습니다.</span>
+        <strong>{t('이 기본틀로 연 방 {1}개', set.rooms.length)}</strong>{' '}
+        <span className="text-base text-ink-soft">{t('같은 문제로 분반마다 하나씩 열 수 있습니다.')}</span>
       </p>
       {notice && (
         <p role="status" className="mt-2 text-lg font-semibold text-open">
@@ -317,7 +303,7 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
       <p role="alert" className="mt-2 text-lg font-semibold text-danger empty:hidden">
         {error}
       </p>
-      <ul aria-label="이 기본틀로 연 방" className="mt-3 divide-y divide-line border-t border-line max-lg:grid max-lg:gap-3 max-lg:divide-y-0 max-lg:border-0">
+      <ul aria-label={t('이 기본틀로 연 방')} className="mt-3 divide-y divide-line border-t border-line max-lg:grid max-lg:gap-3 max-lg:divide-y-0 max-lg:border-0">
         {set.rooms.map((room) => {
           const { tone, label } = STATES[room.state];
           return (
@@ -330,7 +316,7 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
                 <Chip tone={tone}>{label}</Chip>
                 <p className="text-base leading-snug text-ink-soft">
                   {room.name && <span className="block text-ink">{openedText(room)}</span>}
-                  {room.joined !== null && room.state !== 'open' && `${room.joined}명 참여 · `}입장 번호 {room.code}
+                  {room.joined !== null && room.state !== 'open' && t('{1}명 참여 · ', room.joined)}{t('입장 번호')}{' '}{room.code}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 max-lg:w-full">
@@ -345,44 +331,30 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
                           await backend.resumeRoom(room.code);
                           navigate(`/host/${room.code}`);
                         },
-                        () => '방을 열지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.',
+                        () => t('방을 열지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.'),
                       )
                     }
-                  >
-                    이어서 다시 열기
-                  </button>
+                  >{t('이어서 다시 열기')}</button>
                 )}
                 {room.state === 'open' && (
-                  <Link to={`/host/${room.code}`} className={`${PRIMARY} ${COMPACT}`}>
-                    들어가기
-                  </Link>
+                  <Link to={`/host/${room.code}`} className={`${PRIMARY} ${COMPACT}`}>{t('들어가기')}</Link>
                 )}
                 <Link
                   to={`/host/previous/${set.id}/results?room=${room.code}`}
                   className={`${SECONDARY} ${COMPACT}`}
-                >
-                  결과 보기
-                </Link>
+                >{t('결과 보기')}</Link>
                 {room.state !== 'ended' && (
                   <button
                     type="button"
                     className={`${DANGER_LINE} ${COMPACT}`}
                     onClick={() => ask({ kind: 'end', room })}
-                  >
-                    방 끝내기
-                  </button>
+                  >{t('방 끝내기')}</button>
                 )}
                 <span className="max-lg:ml-auto">
-                  <MoreMenu label={`${roomName(room)} 다른 메뉴`}>
-                    <button type="button" onClick={() => ask({ kind: 'rename', room })}>
-                      이름 바꾸기
-                    </button>
-                    <button type="button" onClick={() => ask({ kind: 'clear', room })}>
-                      답 전체 삭제
-                    </button>
-                    <button type="button" className="text-danger" onClick={() => ask({ kind: 'delete', room })}>
-                      방 삭제
-                    </button>
+                  <MoreMenu label={t('{1} 다른 메뉴', roomName(room))}>
+                    <button type="button" onClick={() => ask({ kind: 'rename', room })}>{t('이름 바꾸기')}</button>
+                    <button type="button" onClick={() => ask({ kind: 'clear', room })}>{t('답 전체 삭제')}</button>
+                    <button type="button" className="text-danger" onClick={() => ask({ kind: 'delete', room })}>{t('방 삭제')}</button>
                   </MoreMenu>
                 </span>
               </div>
@@ -390,9 +362,7 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
           );
         })}
       </ul>
-      <p className="mt-4 text-base text-ink-soft">
-        학생의 답은 지우기 전까지 보관됩니다. 더 볼 일이 없으면 ⋯ 메뉴에서 지워 주세요.
-      </p>
+      <p className="mt-4 text-base text-ink-soft">{t('학생의 답은 지우기 전까지 보관됩니다. 더 볼 일이 없으면 ⋯ 메뉴에서 지워 주세요.')}</p>
       {dialog()}
     </section>
   );
@@ -432,7 +402,7 @@ function NameDialog({
             await onSave(name.trim());
             onClose();
           }, (reason) =>
-            reason instanceof SameTitleError ? SAME_TITLE : '저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.',
+            reason instanceof SameTitleError ? sameTitle() : t('저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.'),
           );
         }}
       >
@@ -454,9 +424,7 @@ function NameDialog({
           {error}
         </p>
         <div className="mt-6 flex justify-end gap-3">
-          <button type="button" className={SECONDARY} disabled={busy} onClick={onClose}>
-            취소
-          </button>
+          <button type="button" className={SECONDARY} disabled={busy} onClick={onClose}>{t('취소')}</button>
           <button type="submit" className={PRIMARY} disabled={busy || (required && !name.trim())}>
             {confirm}
           </button>

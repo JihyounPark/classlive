@@ -12,6 +12,8 @@ import { Panel } from './Panel';
 import { PracticePage } from '../practice/PracticePage';
 import { SECONDARY } from './buttons';
 import { useWakeLock } from './useWakeLock';
+import { TranslationNotice } from './TranslationNotice';
+import { t } from '../i18n';
 
 type View = 'room' | 'edit' | 'practice' | 'screen';
 
@@ -21,6 +23,7 @@ export function HostRoom({ code, view }: { code: string; view: View }) {
   return (
     <>
       {state.status === 'ready' && <ConnectionNotice stale={state.stale} />}
+      {view !== 'screen' && <TranslationNotice />}
       <RoomView code={code} view={view} state={state} />
     </>
   );
@@ -55,22 +58,18 @@ function RoomView({ code, view, state }: { code: string; view: View; state: Room
     if (idle) backend.openLobby(code).catch(() => {});
   }, [idle, code]);
 
-  if (state.status === 'loading') return <Message title="불러오는 중" />;
+  if (state.status === 'loading') return <Message title={t('불러오는 중')} />;
   if (state.status === 'offline' || state.status === 'error') {
     return <RoomProblem status={state.status} />;
   }
   if (state.status === 'missing') {
     return (
-      <Message title={`${code}번 방을 열 수 없습니다`}>
-        <p className="text-lg text-ink-soft">
-          없는 방이거나 다른 계정으로 만든 방입니다. 번호와 로그인한 계정을 확인해 주세요.
-        </p>
+      <Message title={t('{1}번 방을 열 수 없습니다', code)}>
+        <p className="text-lg text-ink-soft">{t('없는 방이거나 다른 계정으로 만든 방입니다. 번호와 로그인한 계정을 확인해 주세요.')}</p>
         <Link
           to="/host/previous"
           className="mt-2 flex h-14 items-center rounded-2xl bg-accent px-8 text-lg font-bold text-white"
-        >
-          방 목록 보기
-        </Link>
+        >{t('방 목록 보기')}</Link>
       </Message>
     );
   }
@@ -79,14 +78,12 @@ function RoomView({ code, view, state }: { code: string; view: View; state: Room
   if (view === 'screen') return <Classroom room={room} />;
   if (leaving) {
     return leaving.failed ? (
-      <Message title="방을 다 정리하지 못했습니다">
-        <p className="text-lg text-ink-soft">인터넷 연결을 확인하고 다시 눌러 주세요. 받은 답은 그대로 있습니다.</p>
-        <button type="button" className={SECONDARY} onClick={() => void leave(leaving.how)}>
-          다시 하기
-        </button>
+      <Message title={t('방을 다 정리하지 못했습니다')}>
+        <p className="text-lg text-ink-soft">{t('인터넷 연결을 확인하고 다시 눌러 주세요. 받은 답은 그대로 있습니다.')}</p>
+        <button type="button" className={SECONDARY} onClick={() => void leave(leaving.how)}>{t('다시 하기')}</button>
       </Message>
     ) : (
-      <Message title="방을 정리하는 중" />
+      <Message title={t('방을 정리하는 중')} />
     );
   }
   // 답을 받는 중에는 편집이나 연습 대신 제어판으로 간다.

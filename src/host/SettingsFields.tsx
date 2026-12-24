@@ -1,5 +1,6 @@
 import type { RoomSettings } from '../data';
 import { RESULT_SECONDS } from './useAutopilot';
+import { t } from '../i18n';
 
 function Choice({
   name,
@@ -53,25 +54,25 @@ export function SettingsFields({
     <div className="grid gap-5">
       <Choice
         name="once"
-        legend="답 내는 방식"
+        legend={t('답 내는 방식')}
         value={settings.once}
         onChange={(once) => onChange({ ...settings, once })}
         options={[
-          { value: false, label: '시간 안에 계속 바꿀 수 있음', note: '마지막에 낸 답을 셉니다.' },
-          { value: true, label: '한 번만 낼 수 있음', note: '내고 나면 바꿀 수 없습니다.' },
+          { value: false, label: t('시간 안에 계속 바꿀 수 있음'), note: t('마지막에 낸 답을 셉니다.') },
+          { value: true, label: t('한 번만 낼 수 있음'), note: t('내고 나면 바꿀 수 없습니다.') },
         ]}
       />
       <Choice
         name="auto"
-        legend="다음 문제로 넘어가기"
+        legend={t('다음 문제로 넘어가기')}
         value={settings.auto}
         onChange={(auto) => onChange({ ...settings, auto })}
         options={[
-          { value: false, label: '직접 넘기기', note: '결과를 보고 버튼을 누릅니다.' },
+          { value: false, label: t('직접 넘기기'), note: t('결과를 보고 버튼을 누릅니다.') },
           {
             value: true,
-            label: '자동으로 넘기기',
-            note: `마감하고 ${RESULT_SECONDS}초 뒤 넘어갑니다.`,
+            label: t('자동으로 넘기기'),
+            note: t('마감하고 {1}초 뒤 넘어갑니다.', RESULT_SECONDS),
           },
         ]}
       />

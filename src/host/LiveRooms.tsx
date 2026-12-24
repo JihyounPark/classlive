@@ -9,6 +9,7 @@ import { ConfirmStop } from './ConfirmStep';
 import { OpenMark } from './QuestionHeader';
 import { useAutopilot, useProgress } from './useAutopilot';
 import { useRounds } from './useRounds';
+import { t } from '../i18n';
 
 /** 투표 중인지 지켜볼 방의 수. 열어 둔 채 잊은 옛 방까지 모두 지켜보지 않는다. */
 const WATCHED = 8;
@@ -41,37 +42,30 @@ function LiveCard({ room, live }: { room: Room; live: LiveQuestion }) {
   if (!live.open && questions && !next) return null;
   return (
     <section
-      aria-label="투표 진행 중"
+      aria-label={t('투표 진행 중')}
       className="mb-4 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-3xl border-2 border-open bg-open-wash px-5 py-4"
     >
       <div className="min-w-0 flex-1 basis-60">
-        <h2 className="text-base font-bold text-open">투표 진행 중</h2>
+        <h2 className="text-base font-bold text-open">{t('투표 진행 중')}</h2>
         <p className="text-xl leading-snug font-bold">{room.title}</p>
         <RoomCode code={room.code} size="small" />
       </div>
       <p className="flex flex-wrap items-center gap-x-5 text-lg font-semibold tabular-nums">
         {questions && at >= 0 && (
-          <span>
-            {at + 1}번 문제 / 모두 {questions.length}개
-          </span>
+          <span>{t('{1}번 문제 / 모두 {2}개', at + 1, questions.length)}</span>
         )}
         <OpenMark open={live.open} />
         {live.open && live.timer && <TimeText timer={live.timer} className="text-3xl" />}
         <span>
-          <strong className="text-2xl">{values.length}</strong> / {present}명 응답
-        </span>
+          <strong className="text-2xl">{values.length}</strong> / {present}{t('명 응답')}</span>
       </p>
       <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:*:flex-1">
         <button
           type="button"
           className={`${DANGER_LINE} px-5! max-sm:px-2!`}
           onClick={() => setStopping(true)}
-        >
-          투표 종료
-        </button>
-        <button type="button" className={`${PRIMARY} px-5! max-sm:px-2! whitespace-nowrap`} onClick={() => navigate(`/host/${room.code}`)}>
-          다시 들어가기
-        </button>
+        >{t('투표 종료')}</button>
+        <button type="button" className={`${PRIMARY} px-5! max-sm:px-2! whitespace-nowrap`} onClick={() => navigate(`/host/${room.code}`)}>{t('다시 들어가기')}</button>
       </div>
       {stopping && (
         <ConfirmStop

@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import type { Room, SavedQuestion } from '../data';
-import { RoomBackendContext, useQuestions } from '../data/hooks';
+import type { Room, RoomState, SavedQuestion } from '../data';
+import { RoomBackendContext, useLocalRoom, useQuestions } from '../data/hooks';
 import { Panel } from '../host/Panel';
 import { Message } from '../ui/Message';
 import { shortAnswers } from './answers';
 import { castPractice } from './mirror';
 import { createSimulation, STUDENTS, type Simulation } from './simulation';
+import { t } from '../i18n';
 
 /** 가상 학생 50명과 방의 문제를 미리 진행해 본다. 저장하는 것은 없다. */
 export function PracticePage({ room }: { room: Room }) {
   const { questions, failed } = useQuestions(room.code);
-  if (failed) return <Message title="문제를 읽지 못했습니다. 화면을 새로고침해 주세요." />;
-  if (!questions) return <Message title="불러오는 중" />;
+  if (failed) return <Message title={t('문제를 읽지 못했습니다. 화면을 새로고침해 주세요.')} />;
+  if (!questions) return <Message title={t('불러오는 중')} />;
   return <Practice room={room} questions={questions} />;
 }
 
@@ -55,13 +56,12 @@ function Running({
   simulation: Simulation;
   onRestart: () => void;
 }) {
-  const [room, setRoom] = useState<Room | null>(null);
+  const [state, setState] = useState<RoomState>({ status: 'loading' });
+  const local = useLocalRoom(state);
+  const room = local.status === 'ready' ? local.room : null;
   const { questions } = useQuestions(code);
   const navigate = useNavigate();
-  useEffect(
-    () => simulation.watchOwnRoom(code, (state) => state.status === 'ready' && setRoom(state.room)),
-    [simulation, code],
-  );
+  useEffect(() => simulation.watchOwnRoom(code, setState), [simulation, code]);
   if (!room || !questions) return null;
 
   const current = questions.find((question) => question.id === room.live?.baseId);
@@ -72,9 +72,9 @@ function Running({
       practice={{
         note: (
           <p>
-            <strong>연습 중 · 가상 학생 {STUDENTS}명</strong>{' '}
+            <strong>{t('연습 중 · 가상 학생 {1}명', STUDENTS)}</strong>{' '}
             <span className="text-ink-soft">
-              {generic ? '예상 답이 없어 일반적인 답이 나옵니다' : '실제 방에는 저장되지 않습니다'}
+              {generic ? t('예상 답이 없어 일반적인 답이 나옵니다') : t('실제 방에는 저장되지 않습니다')}
             </span>
           </p>
         ),

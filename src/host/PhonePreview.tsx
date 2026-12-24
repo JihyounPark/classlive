@@ -1,18 +1,19 @@
 import type { QuestionDraft } from '../data';
 import { secondsText } from '../ui/time';
+import { t } from '../i18n';
 
 /** 쓰는 대로 바뀌는 학생 화면 모양. 정답은 교수에게만 보인다고 함께 알린다. */
 export function PhonePreview({ draft }: { draft: QuestionDraft }) {
   const { type, text, options, answer, seconds } = draft;
   return (
-    <section aria-label="문제 미리보기">
-      <h2 className="text-xl font-bold">문제 미리보기</h2>
+    <section aria-label={t('문제 미리보기')}>
+      <h2 className="text-xl font-bold">{t('문제 미리보기')}</h2>
       <div className="mt-3 flex min-h-[26rem] flex-col rounded-[2rem] border-8 border-ink bg-page p-4">
         <p className="text-base font-semibold text-ink-soft">
-          {seconds === null ? '시간 제한 없음' : `남은 시간 ${secondsText(seconds)}`}
+          {seconds === null ? t('시간 제한 없음') : t('남은 시간 {1}', secondsText(seconds))}
         </p>
         <p className={`mt-2 text-xl leading-snug font-bold ${text ? '' : 'text-ink-soft'}`}>
-          {text || '문제를 쓰면 여기에 보입니다'}
+          {text || t('문제를 쓰면 여기에 보입니다')}
         </p>
         {type === 'choice' && (
           <div className="mt-4 grid gap-2">
@@ -26,7 +27,7 @@ export function PhonePreview({ draft }: { draft: QuestionDraft }) {
                 </span>
                 <span className="min-w-0">
                   {option}
-                  {index === answer && <span className="ml-2 font-bold whitespace-nowrap text-open">✓ 정답</span>}
+                  {index === answer && <span className="ml-2 font-bold whitespace-nowrap text-open">{t('✓ 정답')}</span>}
                 </span>
               </p>
             ))}
@@ -51,16 +52,12 @@ export function PhonePreview({ draft }: { draft: QuestionDraft }) {
           </>
         )}
         {type === 'short' && (
-          <p className="mt-4 rounded-xl border-2 border-line bg-surface px-3 py-3 text-lg text-ink-soft">
-            짧게 쓰세요 (40자까지)
-          </p>
+          <p className="mt-4 rounded-xl border-2 border-line bg-surface px-3 py-3 text-lg text-ink-soft">{t('짧게 쓰세요 (40자까지)')}</p>
         )}
         <div className="mt-auto h-4 shrink-0" />
-        <p className="grid min-h-12 place-items-center rounded-xl bg-track text-lg font-bold text-ink-soft">
-          제출하기
-        </p>
+        <p className="grid min-h-12 place-items-center rounded-xl bg-track text-lg font-bold text-ink-soft">{t('제출하기')}</p>
       </div>
-      <p className="mt-3 text-base text-ink-soft">쓰는 대로 바로 바뀝니다. 정답 표시는 교수 화면에만 보입니다.</p>
+      <p className="mt-3 text-base text-ink-soft">{t('쓰는 대로 바로 바뀝니다. 정답 표시는 교수 화면에만 보입니다.')}</p>
     </section>
   );
 }

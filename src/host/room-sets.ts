@@ -1,7 +1,9 @@
 import type { AnswerValue, QuestionResult, RoomEntry, SavedQuestion } from '../data';
+import { originalOf } from '../data/english';
 import { wordKey } from './words';
+import { getLang, t } from '../i18n';
 
-export const SAME_TITLE = '같은 이름의 기본틀이 이미 있습니다. 다른 이름을 써 주세요.';
+export const sameTitle = () => t('같은 이름의 기본틀이 이미 있습니다. 다른 이름을 써 주세요.');
 
 /** 기본틀. 한 번 고른 문제와, 그 문제로 연 모든 방 */
 export interface RoomSet {
@@ -20,22 +22,26 @@ export function groupRooms(rooms: RoomEntry[]): RoomSet[] {
   return [...sets].map(([id, list]) => {
     // 처음 만든 방이 본이다. 지웠으면 그다음에 연 것이 대신한다.
     const original = list.at(-1)!;
-    return { id, title: original.title || '이름 없는 기본틀', size: original.size, rooms: list };
+    return { id, title: original.title || t('이름 없는 기본틀'), size: original.size, rooms: list };
   });
 }
 
 export const findSet = (sets: RoomSet[], code: string | null) =>
   sets.find(({ id, rooms }) => id === code || rooms.some((room) => room.code === code));
 
-const when = new Intl.DateTimeFormat('ko-KR', {
+const formats = {
   month: 'long',
   day: 'numeric',
   weekday: 'short',
   hour: '2-digit',
   minute: '2-digit',
   hourCycle: 'h23',
-});
-export const openedText = (room: RoomEntry) => when.format(room.openedAt);
+} as const;
+const when = {
+  ko: new Intl.DateTimeFormat('ko-KR', formats),
+  en: new Intl.DateTimeFormat('en-US', formats),
+};
+export const openedText = (room: RoomEntry) => when[getLang()].format(room.openedAt);
 /** 분반 이름을 쓰지 않았으면 연 날짜와 시각으로 부른다. */
 export const roomName = (room: RoomEntry) => room.name || openedText(room);
 
@@ -60,8 +66,8 @@ export interface MergedQuestion {
 }
 
 /** 다른 방에서 유형이나 보기를 고쳤으면 답의 뜻이 달라져 합칠 수 없다. */
-const mergeKey = ({ id, type, options }: SavedQuestion) =>
-  JSON.stringify([id, type, type === 'choice' ? options : null]);
+const mergeKey = (question: SavedQuestion) =>
+  JSON.stringify([question.id, question.type, question.type === 'choice' ? originalOf(question).options : null]);
 
 /** 여러 방의 결과를 문제별로 모은다. 방에서의 순서를 따른다. */
 export function mergeResults(all: RoomResults[]): MergedQuestion[] {

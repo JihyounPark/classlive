@@ -23,6 +23,8 @@
 | 차트 | 직접 그린 SVG와 HTML (라이브러리 없음) |
 | 워드클라우드 | d3-cloud |
 | QR | qrcode.react |
+| 화면의 말 | 한국어와 영어. 라이브러리 없이 `src/i18n` |
+| 문제 번역 | 크롬에 들어 있는 번역기(Translator API). 무료이고 키가 없다 |
 | 자동 시험 | Vitest, Playwright, Firebase 에뮬레이터 |
 | 공개 | GitHub Actions로 시험과 빌드를 거쳐 GitHub Pages에 배포 |
 
@@ -41,6 +43,7 @@
 | `src/student/` | 학생 화면 |
 | `src/host/` | 교사 화면, 차트, 워드클라우드 |
 | `src/practice/` | 가상 학생으로 미리 연습하는 화면 |
+| `src/i18n/` | 화면 문구의 영어. 학생용(`en.ts`)과 교사용(`en-host.ts`)을 나눠, 학생 휴대폰이 교사용을 내려받지 않게 한다 |
 | `src/data/` | Firebase 연결과 읽기, 쓰기. 화면 코드는 Firebase를 직접 부르지 않는다 |
 | `src/firebase-config.ts` | Firebase 설정값 (사람이 전달) |
 | `firestore.rules` | DB 보안 규칙 (Firebase 콘솔에 붙여 넣는 원본) |
@@ -85,6 +88,15 @@
    - ⋯ 메뉴: 이름 바꾸기, 답 전체 삭제, 방 삭제. 방을 지울 때는 답, 문제, 방 순서로 지운다
    - 결과 보기(`#/host/previous/:code/results`): 방을 열지 않고 본다. 방 하나의 결과(`?room=방번호`)는 그 방의 문제만 보인다. 모든 결과에는 방별로 보기(모두 합치거나 한 방의 모든 문제)와 문제별로 보기(한 문제를 방끼리 비교)가 있다. 방마다 인원이 달라 비율로 견주고, 다시 투표한 문제는 마지막 투표를 쓴다. 숨긴 답은 뺀다. 객관식과 척도는 어디서든 문제마다 막대와 원을 따로 고른다
 
+### 한국어와 영어
+
+- 언어 버튼은 교사 로그인 화면과 홈, 학생의 모든 화면에 있다. 고른 말은 브라우저에 남고, 강의실 창처럼 같은 브라우저의 다른 창도 함께 바뀐다. 처음에는 한국어다.
+- 화면 문구는 모두 `t('한국어')`로 쓴다. 영어가 빠지면 `tests/unit/i18n.test.ts`가 실패한다.
+- 선생님이 쓴 문제와 보기는 영어를 고르면 저절로 옮긴다. 번역은 선생님의 브라우저 안에서만 하고 문제를 다른 서버로 보내지 않는다. 옮긴 영어는 문제와 함께 저장하므로 번역기가 없는 휴대폰에서도 보인다.
+- 번역기를 처음 쓸 때 브라우저가 언어 자료를 한 번 내려받는다. 번역기가 없는 브라우저에서는 까닭을 알리고, 영어를 직접 써서 저장할 수 있다.
+- 영어 화면에서 고친 글은 영어만 따로 저장하고 원문은 그대로 둔다. 보기를 더하거나 지우는 것은 두 말에 함께 적용한다. 원문을 고치면 바뀐 칸만 새로 옮기고 나머지 칸의 고친 영어는 남긴다.
+- 학생은 선생님과 상관없이 저마다 말을 고른다. 학생이 쓴 답, 기본틀과 방, 그룹의 이름은 옮기지 않는다.
+
 강의실 화면의 결과는 답을 받는 동안 기본으로 숨긴다. 먼저 낸 답이 다른 학생에게 영향을 주지 않게 하기 위해서다.
 
 ## 5. 문제 유형
@@ -105,20 +117,22 @@
 ```
 rooms/{방번호}
   ownerUid, title, settings: { once, auto, reveal, stats, chart }, entry, entryBefore?, clearedAt
-  live: { questionId, type, text, options, open, showResult, review, answer, once, timer, shown, qr }
+  live: { questionId, type, text, options, en, open, showResult, review, answer, once, timer, shown, qr }
 rooms/{방번호}/questions/{문제ID}
-  { order, type, text, options, answer, samples, seconds, hidden?, askedAt?, revotedAt? }
+  { order, type, text, options, answer, samples, seconds, english, hidden?, askedAt?, revotedAt? }
 rooms/{방번호}/questions/{문제ID}/answers/{임의 번호}
   { value, at }
 rooms/{방번호}/questions/{문제ID}-r2/answers/...   다시 투표한 답
 rooms/{방번호}/questions/lobby/answers/...         들어온 학생 표시
 rooms/library-{교사 uid}                 ownerUid만 있는 빈 방
 rooms/library-{교사 uid}/questions/{ID}  교사의 보관함
-  { kind: 'question', order, type, text, options, answer, samples, seconds }
+  { kind: 'question', order, type, text, options, answer, samples, seconds, english }
   { kind: 'group', order, title, questionIds }
   { kind: 'room', order, code, title, name, setId, state, size, joined?, finished? }   이전 방 목록
 ```
 
+- `text`와 `options`는 늘 원문이다. `english`는 `[{ from, to, edited }]`이고, 원문 한 토막마다 영어를 둔다. `edited`는 선생님이 고친 영어라 자동 번역이 덮어쓰지 않는다. 결과를 견줄 때는 원문을 쓴다.
+- `live.en`은 `{ text, options }`이고 아직 옮기지 않았으면 `null`이다.
 - `answer`는 객관식의 정답 보기 번호이고 없으면 `null`이다. 학생이 읽는 `live.answer`에는 마감 뒤 교사가 정답을 공개할 때만 넣고, 다시 받으면 비운다.
 - `review`가 `true`이면 끝낸 문제의 결과를 강의실 화면에 다시 띄운 것이다. `open`은 `false`라서 답을 받지 않는다. 정답은 모아 보기에서도 교사가 공개할 때만 넣는다.
 - `samples`는 주관식 연습에서 가상 학생이 쓸 예상 답이다. `live`에 넣지 않는다.
@@ -170,6 +184,7 @@ rooms/library-{교사 uid}/questions/{ID}  교사의 보관함
 8. 제어판, 문제 고르기와 정리 나누기, 이전 방에서 새로 열기와 결과 비교
 9. 기본틀과 방 이름 나누기, 기본틀 이름 겹침 막기와 삭제, 문제마다 차트 모양 고르기
 10. 끝내지 않고 나가기, 기본틀 기본 이름, 첫 방 이름
+11. 한국어와 영어 전환, 문제 자동 번역
 
 `.github/workflows/` 파일을 올릴 권한이 없다고 나오면 파일 내용을 보여 주고, 사람이 GitHub 웹 화면에서 추가하도록 안내한다.
 

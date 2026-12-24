@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { LiveQuestion, Room } from '../data';
-import { RoomBackendContext, useJoined } from '../data/hooks';
+import { RoomBackendContext, useJoined, useLocalLive } from '../data/hooks';
 import { usePracticeMirror } from '../practice/mirror';
 import { AppName } from '../ui/AppName';
 import { JoinGuide } from './JoinGuide';
@@ -10,6 +10,7 @@ import { useAutopilot, useProgress } from './useAutopilot';
 import { useRounds } from './useRounds';
 import { useStageScale } from './useStageScale';
 import { useWindowSignal } from './classroom-window';
+import { t } from '../i18n';
 
 /** 교수 화면이 먼저 마감하고 넘기도록 기다리는 시간 */
 const GRACE_MS = 2500;
@@ -22,13 +23,14 @@ export function Classroom({ room }: { room: Room }) {
   useStageScale();
   useWindowSignal(room.code);
   const mirror = usePracticeMirror(room.code);
+  const mirrored = useLocalLive(mirror?.live ?? null);
   // 이 창이 교수 화면을 덮고 있으면 브라우저가 교수 화면의 시계를 늦춘다.
   useAutopilot(room.live, useProgress(room, room.live), GRACE_MS);
   if (room.live) return <ClassroomView room={room} live={room.live} />;
-  if (mirror?.live) {
+  if (mirror && mirrored) {
     return (
       <RoomBackendContext value={mirror.backend}>
-        <ClassroomView room={{ ...room, settings: mirror.settings }} live={mirror.live} practice />
+        <ClassroomView room={{ ...room, settings: mirror.settings }} live={mirrored} practice />
       </RoomBackendContext>
     );
   }
@@ -91,13 +93,11 @@ function Asking({
         present={present}
         brand={<AppName compact />}
       >
-        {practice && <span className="text-xl font-semibold text-ink-soft">연습 중</span>}
+        {practice && <span className="text-xl font-semibold text-ink-soft">{t('연습 중')}</span>}
         {!still && <FullScreenButton />}
       </QuestionHeader>
       {failed && (
-        <p role="alert" className="px-[clamp(1.25rem,4vw,4rem)] pt-4 text-xl font-semibold text-danger">
-          응답을 받지 못하고 있습니다. 화면을 새로고침해 주세요.
-        </p>
+        <p role="alert" className="px-[clamp(1.25rem,4vw,4rem)] pt-4 text-xl font-semibold text-danger">{t('응답을 받지 못하고 있습니다. 화면을 새로고침해 주세요.')}</p>
       )}
       <QuestionBoard
         code={room.code}
@@ -125,8 +125,6 @@ function FullScreenButton() {
       type="button"
       className="min-h-12 text-xl font-semibold text-accent-deep underline underline-offset-4"
       onClick={() => void document.documentElement.requestFullscreen().catch(() => {})}
-    >
-      전체 화면
-    </button>
+    >{t('전체 화면')}</button>
   );
 }

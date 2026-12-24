@@ -1,5 +1,6 @@
 import type { AnswerValue, LiveQuestion, Room, RoomBackend, RoomSettings, RoomState, SavedQuestion } from '../data';
 import { startTimer } from '../data/clock';
+import { englishOf, originalOf } from '../data/english';
 import { answersId } from '../data/types';
 import { answerer, normal } from './answers';
 
@@ -134,7 +135,7 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
       questions.set(questions.get().map((old) => (ids.includes(old.id) ? { ...old, seconds } : old)));
     },
     async startQuestion(_code, question, { showResult, once, round = 1 }) {
-      const { id: baseId, type, text, options, seconds } = question;
+      const { id: baseId, type, seconds } = question;
       const questionId = answersId(baseId, round);
       answer = answerer(question, Math.random, round);
       answers.set({ ...answers.get(), [questionId]: new Map() });
@@ -144,7 +145,9 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
         ),
       );
       live.set({
-        ...{ questionId, baseId, round, type, text, options, showResult, once },
+        ...{ questionId, baseId, round, type, showResult, once },
+        ...originalOf(question),
+        en: englishOf(question),
         open: true,
         review: false,
         answer: null,
@@ -154,11 +157,14 @@ export function createSimulation(room: Room, saved: SavedQuestion[]): Simulation
       });
       collect(questionId);
     },
-    async reviewQuestion(_code, { id: baseId, type, text, options, revoted }) {
+    async reviewQuestion(_code, question) {
+      const { id: baseId, type, revoted } = question;
       cancelAnswers();
       const round = revoted ? 2 : 1;
       live.set({
-        ...{ questionId: answersId(baseId, round), baseId, round, type, text, options },
+        ...{ questionId: answersId(baseId, round), baseId, round, type },
+        ...originalOf(question),
+        en: englishOf(question),
         open: false,
         showResult: true,
         review: true,

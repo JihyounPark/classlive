@@ -5,6 +5,7 @@ import { CHOICE_VIEWS } from './QuestionBoard';
 import { tallyChoices, tallyScale, type TallyRow } from './tally';
 import { tallyWords } from './words';
 import { ViewSwitch } from './ViewSwitch';
+import { t } from '../i18n';
 
 const WORDS = 8;
 
@@ -62,12 +63,11 @@ export function ResultCard({
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 text-base font-semibold text-ink-soft">
-        <span className="tabular-nums">
-          응답 {count}명{question.revoted && ' · 다시 투표함'}
+        <span className="tabular-nums">{t('응답')}{' '}{count}{t('명')}{question.revoted && t(' · 다시 투표함')}
         </span>
-        {shown && <span className="text-accent-deep">강의실에 표시 중</span>}
+        {shown && <span className="text-accent-deep">{t('강의실에 표시 중')}</span>}
         {onView && question.type !== 'short' && (
-          <ViewSwitch compact label={`${number}번 차트 모양`} options={CHOICE_VIEWS} value={view} onChange={onView} />
+          <ViewSwitch compact label={t('{1}번 차트 모양', number)} options={CHOICE_VIEWS} value={view} onChange={onView} />
         )}
       </div>
       <h3 className="text-lg leading-snug font-bold">
@@ -105,7 +105,7 @@ export function PieList({ rows, correct }: { rows: TallyRow[]; correct: number |
               {index === correct && <CorrectBadge />}
             </span>
             <span className="shrink-0 text-right whitespace-nowrap tabular-nums">
-              <strong>{row.count}명</strong> <span className="text-ink-soft">{row.percent}%</span>
+              <strong>{t('{1}명', row.count)}</strong> <span className="text-ink-soft">{row.percent}%</span>
             </span>
           </li>
         ))}
@@ -144,7 +144,7 @@ function Choices({
               <div className="h-full rounded-r-[4px] bg-bar" style={{ width: `${row.percent}%` }} />
             </div>
             <span className="shrink-0 whitespace-nowrap tabular-nums">
-              <strong className="inline-block min-w-10 text-right">{row.count}명</strong>{' '}
+              <strong className="inline-block min-w-10 text-right">{t('{1}명', row.count)}</strong>{' '}
               <span className="inline-block w-11 text-right text-ink-soft">{row.percent}%</span>
             </span>
           </div>
@@ -159,19 +159,17 @@ function Scale({ values, view }: { values: AnswerValue[]; view: ChoiceView }) {
   const most = Math.max(1, ...rows.map((row) => row.count));
   return (
     <div>
-      <p className="text-base font-semibold">
-        평균{' '}
-        <strong className="text-2xl tabular-nums">{average === null ? '-' : average.toFixed(1)}</strong>점
-      </p>
+      <p className="text-base font-semibold">{t('평균')}{' '}
+        <strong className="text-2xl tabular-nums">{average === null ? '-' : average.toFixed(1)}</strong>{t('점')}</p>
       {view === 'pie' ? (
         <div className="mt-2">
-          <PieList rows={rows.map((row) => ({ ...row, label: `${row.label}점` }))} correct={null} />
+          <PieList rows={rows.map((row) => ({ ...row, label: t('{1}점', row.label) }))} correct={null} />
         </div>
       ) : (
         <ol className="mt-2 grid grid-cols-5 gap-2 text-center text-base tabular-nums">
           {rows.map((row, index) => (
             <li key={index} className="min-w-0">
-              <p className="font-bold whitespace-nowrap">{row.count}명</p>
+              <p className="font-bold whitespace-nowrap">{t('{1}명', row.count)}</p>
               <div className="flex h-16 items-end border-b-2 border-line">
                 <div className="w-full rounded-t-[4px] bg-bar" style={{ height: `${(row.count / most) * 100}%` }} />
               </div>
@@ -186,9 +184,9 @@ function Scale({ values, view }: { values: AnswerValue[]; view: ChoiceView }) {
 
 /** 많이 나온 답을 크게 적는다. 숨긴 답은 여기에도 나오지 않는다. */
 export function Words({ values, hidden }: { values: AnswerValue[]; hidden: string[] | null }) {
-  if (!hidden) return <p className="text-ink-soft">불러오는 중</p>;
+  if (!hidden) return <p className="text-ink-soft">{t('불러오는 중')}</p>;
   const words = tallyWords(values).filter((word) => !hidden.includes(word.key));
-  if (words.length === 0) return <p className="text-ink-soft">보여 줄 답이 없습니다.</p>;
+  if (words.length === 0) return <p className="text-ink-soft">{t('보여 줄 답이 없습니다.')}</p>;
   const most = words[0]!.count;
   return (
     <div>
@@ -200,12 +198,12 @@ export function Words({ values, hidden }: { values: AnswerValue[]; hidden: strin
             style={{ fontSize: `${1 + Math.sqrt(word.count / most) * 0.75}rem` }}
           >
             {word.label}{' '}
-            <span className="text-base font-semibold text-ink-soft tabular-nums">{word.count}명</span>
+            <span className="text-base font-semibold text-ink-soft tabular-nums">{t('{1}명', word.count)}</span>
           </li>
         ))}
       </ul>
       {words.length > WORDS && (
-        <p className="mt-2 text-base text-ink-soft">외 {words.length - WORDS}가지</p>
+        <p className="mt-2 text-base text-ink-soft">{t('외 {1}가지', words.length - WORDS)}</p>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import { secondsText } from '../ui/time';
+import { t } from '../i18n';
 
 const CHOICES = [null, 10, 20, 30, 45, 60, 90, 120, 180, 300];
 const MIXED = 'mixed';
@@ -28,9 +29,7 @@ export function TimeSelect({
       className={`min-h-12 rounded-xl border-2 border-line bg-surface px-3 text-lg font-semibold ${className}`}
     >
       {value === undefined && (
-        <option value={MIXED} disabled>
-          문항별로
-        </option>
+        <option value={MIXED} disabled>{t('문항별로')}</option>
       )}
       {choices.map((seconds) => (
         <option key={String(seconds)} value={String(seconds)}>

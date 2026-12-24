@@ -2,6 +2,7 @@ import cloud from 'd3-cloud';
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Word } from './words';
+import { t } from '../i18n';
 
 const FAMILY = 'Pretendard Variable';
 const COLORS = ['fill-ink', 'fill-accent-deep', 'fill-accent'];
@@ -90,7 +91,7 @@ export function WordCloud({
         <svg
           className="absolute inset-0 size-full overflow-visible"
           viewBox={`${-size.width / 2} ${-size.height / 2} ${size.width || 1} ${size.height || 1}`}
-          aria-label="워드클라우드"
+          aria-label={t('워드클라우드')}
           role="group"
         >
           {shown.map((item, index) => (
@@ -103,7 +104,7 @@ export function WordCloud({
                 {...(onHide && {
                   role: 'button',
                   tabIndex: 0,
-                  'aria-label': `${item.word.label} ${item.word.count}명, 누르면 숨기기`,
+                  'aria-label': t('{1} {2}명, 누르면 숨기기', item.word.label, item.word.count),
                   onClick: () => onHide(item.word),
                   onKeyDown: press(item.word),
                 })}
@@ -118,9 +119,7 @@ export function WordCloud({
         </svg>
       </div>
       {missing > 0 && (
-        <p className="text-center text-xl text-ink-soft">
-          {missing}개는 자리가 없습니다. 목록에서 볼 수 있습니다.
-        </p>
+        <p className="text-center text-xl text-ink-soft">{t('{1}개는 자리가 없습니다. 목록에서 볼 수 있습니다.', missing)}</p>
       )}
     </div>
   );

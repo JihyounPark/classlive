@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { t } from '../i18n';
 
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -37,7 +38,7 @@ export function ClassroomPreview({ children }: { children: ReactNode }) {
     >
       <iframe
         ref={frame}
-        title="강의실 화면 미리 보기"
+        title={t('강의실 화면 미리 보기')}
         srcDoc={EMPTY}
         onLoad={fill}
         tabIndex={-1}
