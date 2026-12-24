@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { backend, findSameTitle, SameTitleError, type RoomSettings } from '../data';
+import { backend, findSameTitle, nextTitle, SameTitleError, type RoomSettings } from '../data';
 import { useLibrary } from '../data/hooks';
 import { CARD, FIELD, LINK, PRIMARY } from './buttons';
 import { HostHeader } from './HostHeader';
@@ -17,7 +17,8 @@ import { usePicks } from './usePicks';
 /** 문제 내기: 만들어 둔 문제를 골라 방을 만든다. 투표 중에 잠깐 나온 방이 있으면 맨 위에 보인다. */
 export function RoomsPage() {
   const { library, failed } = useLibrary();
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState<string | null>(null);
+  const [roomName, setRoomName] = useState('');
   const { picks, setPicks, setTime, forgetTime, listed, picked } = usePicks(library);
   const [settings, setSettings] = useState(readSettings);
   const [hidden, setHidden] = useHideContent();
@@ -26,9 +27,9 @@ export function RoomsPage() {
   const { busy, error, run } = useAction();
 
   const preview = listed.find(({ id }) => id === previewed) ?? picked[0] ?? listed[0];
-  // 이름을 쓰지 않으면 첫 문제가 든 그룹의 이름을 쓴다.
-  const groupTitle = library?.groups.find(({ questionIds }) => questionIds.includes(picks.rows[0] ?? ''))?.title;
-  const name = title.trim() || groupTitle || '';
+  // 이름을 고치지 않았거나 지웠으면 설문N을 쓴다.
+  const defaultTitle = library ? nextTitle(library.rooms) : '';
+  const name = title?.trim() || defaultTitle;
 
   // 만들고 넘어가는 사이에는 방금 만든 기본틀이 목록에 먼저 나타난다.
   const same = busy || !library ? undefined : findSameTitle(library.rooms, name);
@@ -40,8 +41,10 @@ export function RoomsPage() {
 
   function create(event: FormEvent) {
     event.preventDefault();
+    // 만드는 사이 목록이 바뀌어도 이름이 다음 번호로 넘어가 보이지 않게 한다.
+    setTitle(name);
     void run(
-      async () => navigate(`/host/${await backend.createRoom(name, picked, settings)}`),
+      async () => navigate(`/host/${await backend.createRoom(name, roomName.trim(), picked, settings)}`),
       (reason) =>
         reason instanceof SameTitleError
           ? SAME_TITLE
@@ -119,24 +122,41 @@ export function RoomsPage() {
             </label>
             <input
               id="title"
-              value={title}
+              value={title ?? defaultTitle}
+              // 기본 이름을 지우지 않고 바로 새 이름을 쓸 수 있게 한다.
+              onFocus={(event) => title === null && event.target.select()}
               onChange={(event) => setTitle(event.target.value)}
               maxLength={40}
               autoComplete="off"
-              placeholder={groupTitle ?? '예: 프론트엔드입문 3주차'}
+              placeholder={defaultTitle}
               className={`${FIELD} mt-2 h-14`}
             />
             <p className="mt-2 text-base text-ink-soft">
-              학생 화면에도 보이는 이름입니다. 만들면 첫 방이 바로 열리고, 다음부터는 이전 방에서 이 기본틀로 새 방을 엽니다.
+              학생 화면에도 보입니다. 다음부터는 이전 방에서 이 기본틀로 새 방을 엽니다.
             </p>
             {same && (
               <p role="alert" className="mt-2 text-lg font-semibold text-danger">
-                {title.trim() ? SAME_TITLE : `“${name}” 기본틀이 이미 있습니다. 위에 다른 이름을 써 주세요.`}{' '}
+                {SAME_TITLE}{' '}
                 <Link to={`/host/previous/${same.setId}`} className="inline-block py-1 text-accent-deep underline underline-offset-4">
                   있는 기본틀로 방 열기
                 </Link>
               </p>
             )}
+            <label htmlFor="room-name" className="mt-5 block text-lg font-semibold">
+              방 이름 (분반)
+            </label>
+            <input
+              id="room-name"
+              value={roomName}
+              onChange={(event) => setRoomName(event.target.value)}
+              maxLength={40}
+              autoComplete="off"
+              placeholder="예: 가반"
+              className={`${FIELD} mt-2 h-14`}
+            />
+            <p className="mt-2 text-base text-ink-soft">
+              학생에게는 보이지 않습니다. 비워 두면 연 날짜와 시각이 이름이 됩니다.
+            </p>
             <button type="submit" disabled={!name || busy || same !== undefined} className={`${PRIMARY} mt-3 w-full px-3!`}>
               {busy ? '만드는 중' : picked.length ? `문제 ${picked.length}개로 방 만들기` : '방 만들기'}
             </button>

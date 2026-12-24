@@ -114,7 +114,10 @@ export interface RoomEntry {
   size: number | null;
   /** 나가거나 끝낼 때 센 참여 인원. 아직 세지 않았으면 null */
   joined: number | null;
-  /** 나간 방에서 이미 모든 문제를 마쳤다. 이어서 열 까닭이 없다. null이면 아직 확인하지 않은 옛 방이다. */
+  /**
+   * 이어서 열지 않는 나간 방. 끝내지 않고 나가기가 생기기 전에 모든 문제를 마치고 나간 옛 방만 true이다.
+   * null이면 아직 확인하지 않은 옛 방이다.
+   */
   finished: boolean | null;
 }
 
@@ -263,10 +266,10 @@ export interface QuizBackend {
   /** 그룹만 지운다. 문제는 남는다. */
   deleteGroup(id: string): Promise<void>;
   /**
-   * 새 기본틀을 만들고 첫 방을 연다. 쓰이지 않는 번호를 골라 돌려준다.
+   * 새 기본틀을 만들고 첫 방을 연다. name은 첫 방의 분반 이름이다. 쓰이지 않는 번호를 골라 돌려준다.
    * 같은 이름의 기본틀이 있으면 SameTitleError를 던진다.
    */
-  createRoom(title: string, questions: QuestionDraft[], settings: RoomSettings): Promise<string>;
+  createRoom(title: string, name: string, questions: QuestionDraft[], settings: RoomSettings): Promise<string>;
   saveSettings(code: string, settings: RoomSettings): Promise<void>;
   /** 입장을 마감하거나 다시 허용한다. */
   setEntry(code: string, entry: 'open' | 'locked'): Promise<void>;

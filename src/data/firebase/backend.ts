@@ -501,10 +501,10 @@ export function createFirebaseBackend(): QuizBackend {
       );
     },
 
-    async createRoom(title, questions, settings) {
+    async createRoom(title, name, questions, settings) {
       if (findSameTitle(await readRooms(), title)) throw new SameTitleError();
       // 만들어 둔 문제의 id를 쓰지 않는다. 같은 문제를 다른 방에 다시 넣어도 서로 다른 결과다.
-      return makeRoom({ title, settings, name: '' }, questions.map(draftFields));
+      return makeRoom({ title, settings, name }, questions.map(draftFields));
     },
 
     async openCopy(setId, name) {

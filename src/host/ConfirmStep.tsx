@@ -9,6 +9,7 @@ export function ConfirmStep({
   cancel = '취소',
   confirm,
   danger = false,
+  other,
   onConfirm,
   onClose,
 }: {
@@ -17,31 +18,38 @@ export function ConfirmStep({
   cancel?: string;
   confirm: string;
   danger?: boolean;
+  /** 멈추거나 진행하는 것 말고 고를 수 있는 다른 길 */
+  other?: { label: string; onChoose: () => Promise<void> };
   onConfirm: () => Promise<void>;
   onClose: () => void;
 }) {
   const { busy, error, run } = useAction();
+  const choose = (action: () => Promise<void>) =>
+    void run(async () => {
+      await action();
+      onClose();
+    });
   return (
-    <Dialog label={title} onClose={() => !busy && onClose()} className="max-w-lg">
+    <Dialog label={title} onClose={() => !busy && onClose()} className={other ? 'max-w-2xl' : 'max-w-lg'}>
       <h2 className="text-2xl font-bold">{title}</h2>
       <p className="mt-3 text-lg">{text}</p>
       <p role="alert" className="mt-2 text-lg font-semibold text-danger empty:hidden">
         {error}
       </p>
-      <div className="mt-6 flex flex-wrap justify-end gap-3">
+      <div className="mt-6 flex flex-wrap justify-end gap-3 max-sm:grid max-sm:justify-stretch">
         <button type="button" className={SECONDARY} disabled={busy} onClick={onClose}>
           {cancel}
         </button>
+        {other && (
+          <button type="button" className={SECONDARY} disabled={busy} onClick={() => choose(other.onChoose)}>
+            {other.label}
+          </button>
+        )}
         <button
           type="button"
           className={danger ? DANGER : PRIMARY}
           disabled={busy}
-          onClick={() =>
-            void run(async () => {
-              await onConfirm();
-              onClose();
-            })
-          }
+          onClick={() => choose(onConfirm)}
         >
           {confirm}
         </button>
@@ -64,23 +72,31 @@ export const ConfirmStop = (step: Step) => (
   />
 );
 
-export const ConfirmEnd = (step: Step) => (
+const LEAVE = '끝내지 않고 그냥 나가기';
+const LEAVE_NOTE = `“${LEAVE}”를 누르면 학생 기록까지 그대로 남아, 이전 방에서 같은 번호로 이어서 열 수 있습니다.`;
+
+/** onLeave는 방 안에서 물을 때만 있다. 끝내지 않고 나간다. */
+export const ConfirmEnd = ({ onLeave, ...step }: Step & { onLeave?: () => Promise<void> }) => (
   <ConfirmStep
     {...step}
+    other={onLeave && { label: LEAVE, onChoose: onLeave }}
     danger
     title="이 방을 끝낼까요?"
-    text="들어왔던 학생 기록을 지워 이 방은 이어서 다시 열 수 없습니다. 결과는 남고, 같은 문제로 새 방은 언제든 열 수 있습니다."
+    text={`들어왔던 학생 기록을 지워 이 방은 이어서 다시 열 수 없습니다. 결과는 남고, 같은 문제로 새 방은 언제든 열 수 있습니다.${
+      onLeave ? ` ${LEAVE_NOTE}` : ''
+    }`}
     confirm="방 끝내기"
   />
 );
 
 /** 모든 문제를 마치고 나갈 때 */
-export const ConfirmFinish = (step: Step) => (
+export const ConfirmFinish = ({ onLeave, ...step }: Step & { onLeave: () => Promise<void> }) => (
   <ConfirmStep
     {...step}
+    other={{ label: LEAVE, onChoose: onLeave }}
     danger
     title="방을 끝내고 나갈까요?"
-    text="모든 문제를 마쳤으므로 나가면 이 방은 끝납니다. 들어왔던 학생 기록은 지워지고 이어서 다시 열 수 없습니다. 결과는 이전 방에서 계속 볼 수 있습니다."
+    text={`모든 문제를 마쳤습니다. 끝내면 들어왔던 학생 기록은 지워지고 이어서 다시 열 수 없습니다. 결과는 이전 방에서 계속 볼 수 있습니다. ${LEAVE_NOTE}`}
     confirm="끝내고 나가기"
   />
 );

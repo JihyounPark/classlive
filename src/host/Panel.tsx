@@ -84,8 +84,10 @@ export function Panel({
   const [dialog, setDialog] = useState<'preview' | 'stop' | 'end' | 'finish' | 'import' | 'again' | null>(null);
   const [adjusting, setAdjusting] = useState(false);
   const closeDialog = () => setDialog(null);
-  // 모든 문제를 마친 방은 이어서 열 까닭이 없으므로 나가면 끝난다.
+  // 모든 문제를 마쳤으면 방을 끝낼지, 끝내지 않고 나갈지 묻는다.
   const exit = () => (done ? setDialog('finish') : void onLeave?.('leaveRoom'));
+  const leave = async () => void onLeave?.('leaveRoom');
+  const end = async () => void onLeave?.('endRoom');
 
   const asked = questions?.some((question) => question.asked) ?? false;
   const open = live?.open ?? false;
@@ -221,7 +223,7 @@ export function Panel({
             <>
               {button('end', '방 끝내기', () => setDialog('end'), main)}
               <p className="text-base leading-snug text-ink-soft max-lg:hidden">
-                결과는 남지만 이 방은 이어서 열 수 없습니다. 위의 나가기를 눌러도 방이 끝납니다.
+                끝내면 결과만 남고 이어서 열 수 없습니다. 끝내지 않고 나갈 수도 있습니다.
               </p>
               {button('import', '문제 더 넣기', () => setDialog('import'))}
             </>
@@ -377,9 +379,9 @@ export function Panel({
           onClose={closeDialog}
         />
       )}
-      {dialog === 'stop' && <ConfirmStop onConfirm={async () => void onLeave?.('leaveRoom')} onClose={closeDialog} />}
-      {dialog === 'end' && <ConfirmEnd onConfirm={async () => void onLeave?.('endRoom')} onClose={closeDialog} />}
-      {dialog === 'finish' && <ConfirmFinish onConfirm={async () => void onLeave?.('endRoom')} onClose={closeDialog} />}
+      {dialog === 'stop' && <ConfirmStop onConfirm={leave} onClose={closeDialog} />}
+      {dialog === 'end' && <ConfirmEnd onConfirm={end} onLeave={leave} onClose={closeDialog} />}
+      {dialog === 'finish' && <ConfirmFinish onConfirm={end} onLeave={leave} onClose={closeDialog} />}
       {dialog === 'import' && (
         <ImportDialog onImport={(drafts) => savedBackend.addQuestions(code, drafts)} onClose={closeDialog} />
       )}
