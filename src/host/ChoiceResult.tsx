@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { CorrectBadge } from '../ui/CorrectBadge';
 import type { TallyRow } from './tally';
+import { t } from '../i18n';
 
 /** 통계가 없을 때는 보기를 읽기 쉽게 크게 채워 보인다. */
 const PLAIN = 'rounded-2xl border border-line bg-surface px-3 py-2 @2xl:px-5';
@@ -52,7 +53,7 @@ export function ChoiceResult({
           </div>
           {showResult && (
             <p className="flex w-16 shrink-0 flex-col items-end whitespace-nowrap tabular-nums @2xl:w-60 @2xl:flex-row @2xl:items-baseline @2xl:justify-end">
-              <span className="text-2xl leading-tight font-bold @2xl:text-5xl">{row.count}명</span>
+              <span className="text-2xl leading-tight font-bold @2xl:text-5xl">{t('{1}명', row.count)}</span>
               <span className="text-right text-lg leading-tight text-ink-soft @2xl:w-20 @2xl:text-[1.625rem]">{row.percent}%</span>
             </p>
           )}

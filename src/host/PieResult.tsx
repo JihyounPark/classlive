@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import { CorrectBadge } from '../ui/CorrectBadge';
 import { pieSlices, slicePath } from './pie';
 import type { TallyRow } from './tally';
+import { t } from '../i18n';
 
 // 색을 구분하기 어려운 사람도 이웃 조각을 가를 수 있게 순서를 정해 검사한 색. 번호를 함께 적는다.
 const COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17'];
@@ -15,7 +16,7 @@ export function Pie({ rows, className }: { rows: TallyRow[]; className: string }
     <motion.svg
       viewBox="-102 -102 204 204"
       role="img"
-      aria-label="원그래프"
+      aria-label={t('원그래프')}
       className={`aspect-square shrink-0 ${className}`}
       initial={{ opacity: 0, scale: 0.92 }}
       animate={{ opacity: 1, scale: 1 }}
@@ -78,7 +79,7 @@ export function PieResult({ rows, correct }: { rows: TallyRow[]; correct: number
               {index === correct && <CorrectBadge />}
             </p>
             <p className="ml-auto flex shrink-0 items-baseline whitespace-nowrap tabular-nums">
-              <span className="text-3xl font-bold">{row.count}명</span>
+              <span className="text-3xl font-bold">{t('{1}명', row.count)}</span>
               <span className="w-20 text-right text-[1.625rem] text-ink-soft">{row.percent}%</span>
             </p>
           </li>

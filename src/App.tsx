@@ -4,14 +4,16 @@ import { loadPage } from './load-page';
 import { JoinPage } from './student/JoinPage';
 import { StudentRoomPage } from './student/StudentRoomPage';
 import { Message } from './ui/Message';
+import { t, useLang } from './i18n';
 
 // 학생 휴대폰이 교사 화면 코드를 내려받지 않도록 따로 불러온다.
 const HostPage = lazy(() => loadPage(() => import('./host/HostPage')));
 
 export function App() {
+  useLang();
   return (
     <HashRouter>
-      <Suspense fallback={<Message title="불러오는 중" />}>
+      <Suspense fallback={<Message title={t('불러오는 중')} />}>
         <Routes>
           <Route path="/" element={<JoinPage />} />
           <Route path="/r/:code" element={<StudentRoomPage />} />

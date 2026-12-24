@@ -45,10 +45,11 @@ import {
 } from '../types';
 import { createClock, startTimer } from '../clock';
 import { throttle } from '../throttle';
+import { collectEnglish, englishOf, mergeEnglish, originalOf } from '../english';
 import { findSameTitle } from '../titles';
 import { studentDb, teacherClient, USE_EMULATOR } from './client';
 import { createRetry } from './connection';
-import { LOBBY, PRESENT, parseAnswer, parseHidden, parseLibrary, parseQuestion, parseRoom } from './parse';
+import { LOBBY, PRESENT, parseAnswer, parseEnglish, parseHidden, parseLibrary, parseQuestion, parseRoom } from './parse';
 import { studentId } from './student-id';
 
 const CODE_ATTEMPTS = 20;
@@ -176,20 +177,27 @@ async function deleteAllAnswers(db: Firestore, code: string) {
   return questions.docs.map((question) => question.ref);
 }
 
-/** 저장할 항목만 고른다. */
-const draftFields = ({ type, text, options, answer, samples, seconds }: QuestionDraft) => ({
-  type,
-  text,
-  options,
-  answer,
-  samples,
-  seconds,
+/** 저장할 항목만 고른다. 영어로 보고 있어도 원문을 저장한다. */
+const draftFields = (draft: QuestionDraft) => ({
+  type: draft.type,
+  ...originalOf(draft),
+  answer: draft.answer,
+  samples: draft.samples,
+  seconds: draft.seconds,
+  english: collectEnglish(draft),
+});
+
+/** 학생에게 보낼 문제. 영어가 있으면 함께 보내고 어느 쪽을 볼지는 휴대폰이 고른다. */
+const liveBody = (question: QuestionDraft) => ({
+  type: question.type,
+  ...originalOf(question),
+  en: englishOf(question),
 });
 
 const sameAnswers = (a: QuestionDraft, b: QuestionDraft) =>
   a.type === b.type &&
   // 척도의 보기는 1점과 5점의 뜻이라 바꿔도 받은 점수는 그대로다.
-  (a.type !== 'choice' || JSON.stringify(a.options) === JSON.stringify(b.options));
+  (a.type !== 'choice' || JSON.stringify(originalOf(a).options) === JSON.stringify(originalOf(b).options));
 
 function teacherUid(): string {
   const uid = teacherClient().auth.currentUser?.uid;
@@ -430,6 +438,18 @@ export function createFirebaseBackend(): QuizBackend {
       else await setDoc(doc(library), { kind: 'question', order: Date.now(), ...draftFields(draft) });
     },
 
+    async saveEnglish(code, questionId, english) {
+      const { db, library } = await openLibrary();
+      const ref = doc(code === null ? library : questionsRef(db, code), questionId);
+      await runTransaction(db, async (transaction) => {
+        const data = (await transaction.get(ref)).data();
+        if (!data) return;
+        const saved = parseEnglish(data.english);
+        const merged = mergeEnglish(saved, english);
+        if (merged.length > saved.length) transaction.update(ref, { english: merged });
+      });
+    },
+
     async deleteLibraryQuestion(id) {
       const { db, library } = await openLibrary();
       const entries = await getDocsFromServer(library);
@@ -446,8 +466,10 @@ export function createFirebaseBackend(): QuizBackend {
 
     async copyToLibrary(drafts) {
       const { db, library } = await openLibrary();
-      const key = ({ type, text, options, answer }: QuestionDraft) =>
-        JSON.stringify([type, text, options, answer]);
+      const key = (question: QuestionDraft) => {
+        const { text, options } = originalOf(question);
+        return JSON.stringify([question.type, text, options, question.answer]);
+      };
       const entries = await getDocsFromServer(library);
       const saved = parseLibrary(entries.docs.map((entry) => ({ id: entry.id, data: entry.data() })));
       const known = new Set(saved.questions.map(key));
@@ -738,7 +760,8 @@ export function createFirebaseBackend(): QuizBackend {
       await batch.commit();
     },
 
-    async startQuestion(code, { id, type, text, options, seconds }, { showResult, once, round = 1, fresh = false }) {
+    async startQuestion(code, question, { showResult, once, round = 1, fresh = false }) {
+      const { id, seconds } = question;
       const { db } = teacherClient();
       if (fresh) await deleteAnswers(db, code, answersId(id, round));
       const batch = writeBatch(db);
@@ -756,9 +779,7 @@ export function createFirebaseBackend(): QuizBackend {
         // 정답은 선생님이 공개할 때만 넣는다. 방 문서는 학생이 읽기 때문이다.
         live: {
           questionId,
-          type,
-          text,
-          options,
+          ...liveBody(question),
           open: true,
           showResult,
           review: false,
@@ -772,13 +793,12 @@ export function createFirebaseBackend(): QuizBackend {
       await batch.commit();
     },
 
-    async reviewQuestion(code, { id, type, text, options, revoted }) {
+    async reviewQuestion(code, question) {
+      const { id, revoted } = question;
       await updateDoc(roomRef(teacherClient().db, code), {
         live: {
           questionId: answersId(id, revoted ? 2 : 1),
-          type,
-          text,
-          options,
+          ...liveBody(question),
           open: false,
           showResult: true,
           review: true,

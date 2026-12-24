@@ -5,17 +5,18 @@ import { PieResult } from './PieResult';
 import { ScaleResult } from './ScaleResult';
 import { ShortResult } from './ShortResult';
 import { tallyChoices } from './tally';
+import { t } from '../i18n';
 
 export const CHOICE_VIEWS = [
-  { value: 'bar', label: '막대' },
-  { value: 'pie', label: '원' },
+  { value: 'bar', get label() { return t('막대'); } },
+  { value: 'pie', get label() { return t('원'); } },
 ] as const;
 
 /** 다시 투표한 문제에서 두 화면에 보일 결과 */
 export const SHOWN = [
-  { value: 'first', label: '처음만' },
-  { value: 'second', label: '다시만' },
-  { value: 'both', label: '둘 다' },
+  { value: 'first', get label() { return t('처음만'); } },
+  { value: 'second', get label() { return t('다시만'); } },
+  { value: 'both', get label() { return t('둘 다'); } },
 ] as const;
 
 /** 문제와 보기. showResult이면 통계도 함께 보인다. */
@@ -68,9 +69,7 @@ export function QuestionBoard({
       return showResult ? (
         words(onlyFirst ? live.baseId : live.questionId, shownValues)
       ) : (
-        <p className="m-auto text-center text-4xl font-semibold text-ink-soft">
-          휴대폰에 답을 써 주세요.
-        </p>
+        <p className="m-auto text-center text-4xl font-semibold text-ink-soft">{t('휴대폰에 답을 써 주세요.')}</p>
       );
     }
     return showResult && view === 'pie' ? (
@@ -93,7 +92,7 @@ export function QuestionBoard({
             {live.text}
             {first && (
               <span className="ml-4 inline-block rounded-lg bg-accent-wash px-3 py-1 align-middle text-lg text-accent-deep @2xl:text-2xl">
-                {live.open || !showResult ? '두 번째 투표' : { first: '처음 결과', second: '다시 투표한 결과', both: '처음과 다시' }[live.shown]}
+                {live.open || !showResult ? t('두 번째 투표') : { first: t('처음 결과'), second: t('다시 투표한 결과'), both: t('처음과 다시') }[live.shown]}
               </span>
             )}
           </h1>

@@ -1,14 +1,15 @@
 import type { RoomSettings, SavedQuestion } from '../data';
 import { TimeSelect } from './TimeSelect';
 import { ViewSwitch } from './ViewSwitch';
+import { t } from '../i18n';
 
 const ONCE = [
-  { value: 'free', label: '계속 바꿀 수 있음' },
-  { value: 'once', label: '한 번만' },
+  { value: 'free', get label() { return t('계속 바꿀 수 있음'); } },
+  { value: 'once', get label() { return t('한 번만'); } },
 ] as const;
 const NEXT = [
-  { value: 'manual', label: '직접 넘기기' },
-  { value: 'auto', label: '자동으로' },
+  { value: 'manual', get label() { return t('직접 넘기기'); } },
+  { value: 'auto', get label() { return t('자동으로'); } },
 ] as const;
 
 /** 시작 버튼 바로 위에서 바꾸는 진행 방식 */
@@ -28,27 +29,25 @@ export function QuickSettings({
   return (
     <div className="grid gap-1.5 text-base font-semibold text-ink-soft">
       {left.length > 0 && (
-        <label className="flex items-center justify-between gap-3">
-          풀이 시간
-          <TimeSelect
+        <label className="flex items-center justify-between gap-3">{t('풀이 시간')}<TimeSelect
             value={times.size === 1 ? [...times][0]! : undefined}
             onChange={(seconds) => onTime(left.map(({ id }) => id), seconds)}
             className="text-ink"
           />
         </label>
       )}
-      <p>답 내는 방식</p>
+      <p>{t('답 내는 방식')}</p>
       <ViewSwitch
         compact
-        label="답 내는 방식"
+        label={t('답 내는 방식')}
         options={ONCE}
         value={settings.once ? 'once' : 'free'}
         onChange={(value) => onChange({ ...settings, once: value === 'once' })}
       />
-      <p>다음 문제로</p>
+      <p>{t('다음 문제로')}</p>
       <ViewSwitch
         compact
-        label="다음 문제로"
+        label={t('다음 문제로')}
         options={NEXT}
         value={settings.auto ? 'auto' : 'manual'}
         onChange={(value) => onChange({ ...settings, auto: value === 'auto' })}

@@ -10,6 +10,8 @@ import { secondsText } from '../ui/time';
 import { optionSummary, TYPE_NAMES } from './question-types';
 import { QuestionForm } from './QuestionForm';
 import { useAction } from './useAction';
+import { originalOf } from '../data/english';
+import { t } from '../i18n';
 
 type Deleting =
   | { kind: 'question'; question: SavedQuestion }
@@ -48,18 +50,18 @@ export function Editor({ room }: { room: Room }) {
   async function save(draft: QuestionDraft) {
     if (!target) {
       await backend.addQuestion(code, draft);
-      finish('저장했습니다. 다음 문제를 이어서 쓸 수 있습니다.');
+      finish(t('저장했습니다. 다음 문제를 이어서 쓸 수 있습니다.'));
       return;
     }
     const losesAnswers =
       draft.type !== target.type ||
-      (draft.type === 'choice' && JSON.stringify(draft.options) !== JSON.stringify(target.options));
+      (draft.type === 'choice' && JSON.stringify(draft.options) !== JSON.stringify(originalOf(target).options));
     if (losesAnswers && (await backend.countAnswers(code, target.id)) > 0) {
       setDeleting({ kind: 'edit', question: target, draft });
       return;
     }
     await backend.updateQuestion(code, target, draft);
-    finish('고쳤습니다.');
+    finish(t('고쳤습니다.'));
   }
 
   const keep = (saved: SavedQuestion[]) =>
@@ -68,8 +70,8 @@ export function Editor({ room }: { room: Room }) {
       setNotice({
         at: 'list',
         text: added
-          ? `문제 ${added}개를 문제 만들기에 저장했습니다. 다른 방에서도 쓸 수 있습니다.`
-          : '이 방의 문제는 이미 문제 만들기에 모두 있습니다.',
+          ? t('문제 {1}개를 문제 만들기에 저장했습니다. 다른 방에서도 쓸 수 있습니다.', added)
+          : t('이 방의 문제는 이미 문제 만들기에 모두 있습니다.'),
       });
     });
 
@@ -77,33 +79,25 @@ export function Editor({ room }: { room: Room }) {
     <main className="mx-auto min-h-dvh max-w-[90rem] px-5 py-4 lg:px-7">
       <Brand />
       <div className="flex items-center justify-between gap-4">
-        <p className="min-w-0 text-xl font-bold">
-          {room.title} · {code}번 방
-        </p>
+        <p className="min-w-0 text-xl font-bold">{t('{1} · {2}번 방', room.title, code)}</p>
         <Link
           to={closed ? `/host/previous/${code}` : `/host/${code}`}
           className={`${SECONDARY} flex shrink-0 items-center`}
         >
-          {closed ? '이전 방' : '제어판'}
+          {closed ? t('이전 방') : t('제어판')}
         </Link>
       </div>
 
       <div className="mt-4 grid grid-cols-1 items-start gap-x-8 lg:grid-cols-2">
       <section className="min-w-0">
-      <h1 className="text-3xl font-bold">문제 목록</h1>
+      <h1 className="text-3xl font-bold">{t('문제 목록')}</h1>
       {closed && (
-        <p className="mt-2 text-lg text-ink-soft">
-          열려 있지 않은 방입니다. 여기서 문제를 고칠 수는 있지만, 문제를 내려면 이전 방에서 방을 열어 주세요.
-        </p>
+        <p className="mt-2 text-lg text-ink-soft">{t('열려 있지 않은 방입니다. 여기서 문제를 고칠 수는 있지만, 문제를 내려면 이전 방에서 방을 열어 주세요.')}</p>
       )}
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" className={SMALL} onClick={() => setImporting(true)}>
-          만들어 둔 문제 가져오기
-        </button>
+        <button type="button" className={SMALL} onClick={() => setImporting(true)}>{t('만들어 둔 문제 가져오기')}</button>
         {!!questions?.length && (
-          <button type="button" className={SMALL} disabled={busy} onClick={() => keep(questions)}>
-            이 방 문제를 문제 만들기에 저장
-          </button>
+          <button type="button" className={SMALL} disabled={busy} onClick={() => keep(questions)}>{t('이 방 문제를 문제 만들기에 저장')}</button>
         )}
       </div>
       {notice?.at === 'list' && (
@@ -111,12 +105,12 @@ export function Editor({ room }: { room: Room }) {
           {notice.text}
         </p>
       )}
-      {questions === null && !failed && <p className="mt-3 text-lg text-ink-soft">불러오는 중</p>}
+      {questions === null && !failed && <p className="mt-3 text-lg text-ink-soft">{t('불러오는 중')}</p>}
       {questions?.length === 0 && (
-        <p className="mt-3 text-lg text-ink-soft">아직 문제가 없습니다. 만들어 둔 문제를 가져오거나 아래에서 새로 써 주세요.</p>
+        <p className="mt-3 text-lg text-ink-soft">{t('아직 문제가 없습니다. 만들어 둔 문제를 가져오거나 아래에서 새로 써 주세요.')}</p>
       )}
       <p role="alert" className="mt-2 text-lg font-semibold text-danger">
-        {failed ? '문제를 읽지 못했습니다. 화면을 새로고침해 주세요.' : error}
+        {failed ? t('문제를 읽지 못했습니다. 화면을 새로고침해 주세요.') : error}
       </p>
       <ol className="mt-2 grid gap-3">
         {questions?.map((question, index) => {
@@ -126,15 +120,15 @@ export function Editor({ room }: { room: Room }) {
             <li key={question.id} className="rounded-2xl border border-line bg-surface p-4">
               <div className="flex items-center gap-2">
                 <p className="text-base font-semibold mr-auto text-ink-soft">
-                  {index + 1}번 · {TYPE_NAMES[question.type]}
+                  {t('{1}번 · {2}', index + 1, TYPE_NAMES[question.type])}
                   {question.seconds !== null && ` · ${secondsText(question.seconds)}`}
-                  {question.asked && ' · 낸 문제'}
-                  {question.revoted && ' · 다시 투표함'}
+                  {question.asked && t(' · 낸 문제')}
+                  {question.revoted && t(' · 다시 투표함')}
                 </p>
                 <button
                   type="button"
                   className={SMALL}
-                  aria-label={`${index + 1}번 문제 위로`}
+                  aria-label={t('{1}번 문제 위로', index + 1)}
                   disabled={busy || !before}
                   onClick={() => before && void run(() => backend.swapQuestions(code, question, before))}
                 >
@@ -143,7 +137,7 @@ export function Editor({ room }: { room: Room }) {
                 <button
                   type="button"
                   className={SMALL}
-                  aria-label={`${index + 1}번 문제 아래로`}
+                  aria-label={t('{1}번 문제 아래로', index + 1)}
                   disabled={busy || !after}
                   onClick={() => after && void run(() => backend.swapQuestions(code, question, after))}
                 >
@@ -156,7 +150,7 @@ export function Editor({ room }: { room: Room }) {
               )}
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" className={SMALL} disabled={busy || closed} onClick={() => start(question)}>
-                  {question.asked ? '다시 시작' : '시작'}
+                  {question.asked ? t('다시 시작') : t('시작')}
                 </button>
                 <button
                   type="button"
@@ -165,17 +159,13 @@ export function Editor({ room }: { room: Room }) {
                     setNotice(null);
                     setEditing(question.id);
                   }}
-                >
-                  고치기
-                </button>
+                >{t('고치기')}</button>
                 <button
                   type="button"
                   className={SMALL}
-                  aria-label={`${index + 1}번 문제 삭제`}
+                  aria-label={t('{1}번 문제 삭제', index + 1)}
                   onClick={() => setDeleting({ kind: 'question', question })}
-                >
-                  삭제
-                </button>
+                >{t('삭제')}</button>
               </div>
             </li>
           );
@@ -186,7 +176,7 @@ export function Editor({ room }: { room: Room }) {
 
       {/* PC에서는 목록을 내려도 쓰던 문제가 옆에 남는다. */}
       <div className="mt-8 min-w-0 lg:sticky lg:top-4 lg:mt-0">
-        <h2 className="mb-3 text-2xl font-bold">{target ? '문제 고치기' : '새 문제'}</h2>
+        <h2 className="mb-3 text-2xl font-bold">{target ? t('문제 고치기') : t('새 문제')}</h2>
         {notice?.at === 'form' && notice.text && (
           <p role="status" className="mb-3 text-lg font-semibold text-open">
             {notice.text}
@@ -205,10 +195,10 @@ export function Editor({ room }: { room: Room }) {
 
       {deleting?.kind === 'question' && (
         <ConfirmDelete
-          title="이 문제를 지울까요?"
-          confirm="문제 지우기"
+          title={t('이 문제를 지울까요?')}
+          confirm={t('문제 지우기')}
           count={() => backend.countAnswers(code, deleting.question.id)}
-          describe={(answers) => `"${deleting.question.text}" 문제와 받은 답 ${answers}개가 지워집니다.`}
+          describe={(answers) => t('"{1}" 문제와 받은 답 {2}개가 지워집니다.', deleting.question.text, answers)}
           onConfirm={async () => {
             await backend.deleteQuestion(code, deleting.question.id);
             if (editing === deleting.question.id) setEditing(null);
@@ -218,15 +208,15 @@ export function Editor({ room }: { room: Room }) {
       )}
       {deleting?.kind === 'edit' && (
         <ConfirmDelete
-          title="받은 답을 지우고 고칠까요?"
-          confirm="지우고 고치기"
+          title={t('받은 답을 지우고 고칠까요?')}
+          confirm={t('지우고 고치기')}
           count={() => backend.countAnswers(code, deleting.question.id)}
           describe={(answers) =>
-            `유형이나 보기를 바꾸면 이 문제에서 받은 답 ${answers}개가 맞지 않게 되어 지워집니다.`
+            t('유형이나 보기를 바꾸면 이 문제에서 받은 답 {1}개가 맞지 않게 되어 지워집니다.', answers)
           }
           onConfirm={async () => {
             await backend.updateQuestion(code, deleting.question, deleting.draft);
-            finish('고쳤습니다.');
+            finish(t('고쳤습니다.'));
           }}
           onClose={() => setDeleting(null)}
         />
@@ -235,7 +225,7 @@ export function Editor({ room }: { room: Room }) {
         <ImportDialog
           onImport={async (drafts) => {
             await backend.addQuestions(code, drafts);
-            setNotice({ at: 'list', text: `문제 ${drafts.length}개를 가져왔습니다.` });
+            setNotice({ at: 'list', text: t('문제 {1}개를 가져왔습니다.', drafts.length) });
           }}
           onClose={() => setImporting(false)}
         />

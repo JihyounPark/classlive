@@ -1,12 +1,13 @@
 import { DANGER, PRIMARY, SECONDARY } from './buttons';
 import { Dialog } from './Dialog';
 import { useAction } from './useAction';
+import { t } from '../i18n';
 
 /** 되돌리기 어려운 진행을 하기 전에 무엇이 달라지는지 알리고 묻는다. */
 export function ConfirmStep({
   title,
   text,
-  cancel = '취소',
+  cancel = t('취소'),
   confirm,
   danger = false,
   other,
@@ -65,27 +66,25 @@ export const ConfirmStop = (step: Step) => (
   <ConfirmStep
     {...step}
     danger
-    title="퀴즈가 진행 중입니다"
-    text="지금 나가면 진행 중인 투표가 중지되고, 학생은 더 답하거나 새로 들어올 수 없습니다. 받은 답과 들어온 학생은 그대로 남아, 이전 방에서 이어서 다시 열 수 있습니다."
-    cancel="계속 진행하기"
-    confirm="투표 종료하고 나가기"
+    title={t('퀴즈가 진행 중입니다')}
+    text={t('지금 나가면 진행 중인 투표가 중지되고, 학생은 더 답하거나 새로 들어올 수 없습니다. 받은 답과 들어온 학생은 그대로 남아, 이전 방에서 이어서 다시 열 수 있습니다.')}
+    cancel={t('계속 진행하기')}
+    confirm={t('투표 종료하고 나가기')}
   />
 );
 
-const LEAVE = '끝내지 않고 그냥 나가기';
-const LEAVE_NOTE = `“${LEAVE}”를 누르면 학생 기록까지 그대로 남아, 이전 방에서 같은 번호로 이어서 열 수 있습니다.`;
+const leaveLabel = () => t('끝내지 않고 그냥 나가기');
+const leaveNote = () => t('“{1}”를 누르면 학생 기록까지 그대로 남아, 이전 방에서 같은 번호로 이어서 열 수 있습니다.', leaveLabel());
 
 /** onLeave는 방 안에서 물을 때만 있다. 끝내지 않고 나간다. */
 export const ConfirmEnd = ({ onLeave, ...step }: Step & { onLeave?: () => Promise<void> }) => (
   <ConfirmStep
     {...step}
-    other={onLeave && { label: LEAVE, onChoose: onLeave }}
+    other={onLeave && { label: leaveLabel(), onChoose: onLeave }}
     danger
-    title="이 방을 끝낼까요?"
-    text={`들어왔던 학생 기록을 지워 이 방은 이어서 다시 열 수 없습니다. 결과는 남고, 같은 문제로 새 방은 언제든 열 수 있습니다.${
-      onLeave ? ` ${LEAVE_NOTE}` : ''
-    }`}
-    confirm="방 끝내기"
+    title={t('이 방을 끝낼까요?')}
+    text={t('들어왔던 학생 기록을 지워 이 방은 이어서 다시 열 수 없습니다. 결과는 남고, 같은 문제로 새 방은 언제든 열 수 있습니다.{1}', onLeave ? ` ${leaveNote()}` : '')}
+    confirm={t('방 끝내기')}
   />
 );
 
@@ -93,10 +92,10 @@ export const ConfirmEnd = ({ onLeave, ...step }: Step & { onLeave?: () => Promis
 export const ConfirmFinish = ({ onLeave, ...step }: Step & { onLeave: () => Promise<void> }) => (
   <ConfirmStep
     {...step}
-    other={{ label: LEAVE, onChoose: onLeave }}
+    other={{ label: leaveLabel(), onChoose: onLeave }}
     danger
-    title="방을 끝내고 나갈까요?"
-    text={`모든 문제를 마쳤습니다. 끝내면 들어왔던 학생 기록은 지워지고 이어서 다시 열 수 없습니다. 결과는 이전 방에서 계속 볼 수 있습니다. ${LEAVE_NOTE}`}
-    confirm="끝내고 나가기"
+    title={t('방을 끝내고 나갈까요?')}
+    text={t('모든 문제를 마쳤습니다. 끝내면 들어왔던 학생 기록은 지워지고 이어서 다시 열 수 없습니다. 결과는 이전 방에서 계속 볼 수 있습니다. {1}', leaveNote())}
+    confirm={t('끝내고 나가기')}
   />
 );

@@ -6,6 +6,7 @@ import { PieList, Words } from './ResultCard';
 import { roomName, type MergedQuestion } from './room-sets';
 import { tallyChoices, tallyScale, type TallyRow } from './tally';
 import { ViewSwitch } from './ViewSwitch';
+import { t } from '../i18n';
 
 interface Column {
   key: string;
@@ -30,7 +31,7 @@ export function CompareRooms({
 }) {
   const { question } = merged;
   const columns: Column[] = [
-    { key: 'all', name: '모두 합침', answers: merged },
+    { key: 'all', name: t('모두 합침'), answers: merged },
     ...rooms.map((room) => ({
       key: room.code,
       name: roomName(room),
@@ -42,11 +43,9 @@ export function CompareRooms({
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <p className="text-base font-semibold text-ink-soft">
-          {number}번 · {TYPE_NAMES[question.type]}
-        </p>
+        <p className="text-base font-semibold text-ink-soft">{t('{1}번 · {2}', number, TYPE_NAMES[question.type])}</p>
         {question.type !== 'short' && (
-          <ViewSwitch compact label={`${number}번 차트 모양`} options={CHOICE_VIEWS} value={view} onChange={onView} />
+          <ViewSwitch compact label={t('{1}번 차트 모양', number)} options={CHOICE_VIEWS} value={view} onChange={onView} />
         )}
       </div>
       <h2 className="mt-1 text-2xl leading-snug font-bold lg:text-3xl">{question.text}</h2>
@@ -58,12 +57,12 @@ export function CompareRooms({
           render={({ values }) => (
             <>
               {question.type === 'scale' && (
-                <p className="mb-2 text-lg font-bold">평균 {tallyScale(values).average?.toFixed(1) ?? '-'}점</p>
+                <p className="mb-2 text-lg font-bold">{t('평균 {1}점', tallyScale(values).average?.toFixed(1) ?? '-')}</p>
               )}
               <PieList
                 rows={tally(values).map((row, index) => ({
                   ...row,
-                  label: question.type === 'choice' ? `${index + 1}. ${row.label}` : `${row.label}점`,
+                  label: question.type === 'choice' ? `${index + 1}. ${row.label}` : t('{1}점', row.label),
                 }))}
                 correct={question.answer}
               />
@@ -73,7 +72,7 @@ export function CompareRooms({
       ) : (
         <Table
           columns={columns}
-          labels={question.type === 'choice' ? question.options : ['1점', '2점', '3점', '4점', '5점']}
+          labels={question.type === 'choice' ? question.options : [t('1점'), t('2점'), t('3점'), t('4점'), t('5점')]}
           notes={question.type === 'scale' ? [question.options[0], '', '', '', question.options[1]] : []}
           correct={question.answer}
           tally={tally}
@@ -82,8 +81,8 @@ export function CompareRooms({
       )}
       <p className="mt-4 text-base text-ink-soft">
         {question.type === 'short'
-          ? '숨긴 답은 나오지 않습니다. 다시 투표한 문제는 마지막 투표로 비교합니다.'
-          : '방마다 인원이 달라 차트는 비율로 그립니다. 다시 투표한 문제는 마지막 투표로 비교합니다.'}
+          ? t('숨긴 답은 나오지 않습니다. 다시 투표한 문제는 마지막 투표로 비교합니다.')
+          : t('방마다 인원이 달라 차트는 비율로 그립니다. 다시 투표한 문제는 마지막 투표로 비교합니다.')}
       </p>
     </>
   );
@@ -107,7 +106,7 @@ function Table({
   const tallied = columns.map((column) => ({ ...column, rows: column.answers && tally(column.answers.values) }));
   const means = columns.map(({ answers }) => {
     const mean = answers && tallyScale(answers.values).average;
-    return mean === null ? '-' : `${mean.toFixed(1)}점`;
+    return mean === null ? '-' : t('{1}점', mean.toFixed(1));
   });
   return (
     // 방이 많으면 표만 옆으로 밀어 본다. 휴대폰에서는 보기마다 방을 위아래로 놓는다.
@@ -120,7 +119,7 @@ function Table({
               <th key={key} scope="col" className="min-w-36 px-3 pb-3">
                 <span className="block text-lg font-bold">{name}</span>
                 <span className="block text-base font-normal text-ink-soft">
-                  {answers ? `${answers.count}명 응답` : '내지 않음'}
+                  {answers ? t('{1}명 응답', answers.count) : t('내지 않음')}
                 </span>
               </th>
             ))}
@@ -129,9 +128,7 @@ function Table({
         <tbody className="max-lg:grid max-lg:gap-3">
           {average && (
             <tr className="border-b border-line max-lg:block max-lg:rounded-xl max-lg:border-2 max-lg:p-3">
-              <th scope="row" className="py-3 text-lg font-bold max-lg:block max-lg:py-0">
-                평균
-              </th>
+              <th scope="row" className="py-3 text-lg font-bold max-lg:block max-lg:py-0">{t('평균')}</th>
               {tallied.map(({ key, name }, index) => (
                 <td key={key} className="px-3 text-2xl font-bold tabular-nums max-lg:flex max-lg:justify-between max-lg:px-0 max-lg:text-xl">
                   <span className="text-base font-semibold lg:hidden">{name}</span>
@@ -155,7 +152,7 @@ function Table({
                     {notes[index] && (
                       <span className="block text-base font-normal text-ink-soft">{notes[index]}</span>
                     )}
-                    {index === correct && <span className="block text-base font-bold text-open">✓ 정답</span>}
+                    {index === correct && <span className="block text-base font-bold text-open">{t('✓ 정답')}</span>}
                   </span>
                 </span>
               </th>
@@ -168,10 +165,10 @@ function Table({
                       {row ? (
                         <>
                           <strong className="text-xl lg:text-2xl">{row.percent}%</strong>
-                          <span className="text-base text-ink-soft">{row.count}명</span>
+                          <span className="text-base text-ink-soft">{t('{1}명', row.count)}</span>
                         </>
                       ) : (
-                        <span className="text-base text-ink-soft">내지 않음</span>
+                        <span className="text-base text-ink-soft">{t('내지 않음')}</span>
                       )}
                     </p>
                     <div className="mt-1 h-3 bg-track lg:h-4">
@@ -201,7 +198,7 @@ function Sections({
       {columns.map(({ key, name, answers }) => (
         <section key={key} aria-label={name} className="rounded-2xl border-2 border-line p-4">
           <h3 className="text-lg font-bold">{name}</h3>
-          <p className="mb-3 text-base text-ink-soft">{answers ? `${answers.count}명 응답` : '내지 않음'}</p>
+          <p className="mb-3 text-base text-ink-soft">{answers ? t('{1}명 응답', answers.count) : t('내지 않음')}</p>
           {answers && render(answers)}
         </section>
       ))}

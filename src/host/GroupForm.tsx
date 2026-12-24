@@ -4,6 +4,7 @@ import { FIELD, PRIMARY, SECONDARY } from './buttons';
 import { OrderedQuestions } from './OrderedQuestions';
 import { BOX } from './QuestionPicker';
 import { useAction } from './useAction';
+import { t } from '../i18n';
 
 /** 그룹의 이름, 들어갈 문제, 내는 순서를 정한다. */
 export function GroupForm({
@@ -50,21 +51,19 @@ export function GroupForm({
   return (
     <form onSubmit={submit} className="rounded-3xl border border-line bg-surface p-5 sm:p-8">
       <fieldset disabled={busy} className="min-w-0">
-        <label htmlFor="group-title" className="block text-2xl font-bold">
-          그룹 이름
-        </label>
+        <label htmlFor="group-title" className="block text-2xl font-bold">{t('그룹 이름')}</label>
         <input
           id="group-title"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           maxLength={40}
           autoComplete="off"
-          placeholder="예: 3주차 복습 퀴즈"
+          placeholder={t('예: 3주차 복습 퀴즈')}
           className={`${FIELD} mt-3 h-14 max-w-xl`}
         />
         <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           <section className="min-w-0">
-            <h3 className="text-xl font-bold">문제 고르기</h3>
+            <h3 className="text-xl font-bold">{t('문제 고르기')}</h3>
             <div className="mt-3 grid grid-cols-1 gap-2">
               {questions.map((question) => (
                 <label
@@ -89,21 +88,19 @@ export function GroupForm({
             </div>
           </section>
           <section className="min-w-0">
-            <h3 className="text-xl font-bold">내는 순서 ({chosen.length}개)</h3>
+            <h3 className="text-xl font-bold">{t('내는 순서 ({1}개)', chosen.length)}</h3>
             <p className="mt-1 mb-3 text-base text-ink-soft">
-              {chosen.length ? '위에서부터 차례로 냅니다.' : '넣을 문제를 체크하면 여기에 차례로 나타납니다.'}
+              {chosen.length ? t('위에서부터 차례로 냅니다.') : t('넣을 문제를 체크하면 여기에 차례로 나타납니다.')}
             </p>
-            <OrderedQuestions label="그룹에 넣은 문제" questions={chosen} onChange={setIds} />
+            <OrderedQuestions label={t('그룹에 넣은 문제')} questions={chosen} onChange={setIds} />
           </section>
         </div>
         <div className="mt-6 flex flex-wrap gap-3">
           <button type="submit" disabled={!ready || busy} className={`${PRIMARY} max-sm:flex-1 sm:min-w-56`}>
-            {busy ? '저장하는 중' : '그룹 저장'}
+            {busy ? t('저장하는 중') : t('그룹 저장')}
           </button>
           {onCancel && (
-            <button type="button" className={SECONDARY} disabled={busy} onClick={onCancel}>
-              취소
-            </button>
+            <button type="button" className={SECONDARY} disabled={busy} onClick={onCancel}>{t('취소')}</button>
           )}
           {extra}
         </div>

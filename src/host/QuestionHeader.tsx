@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { LiveQuestion } from '../data';
 import { RoomCode } from '../ui/RoomCode';
 import { TimeText } from '../ui/TimeText';
+import { t } from '../i18n';
 
 /** 답을 받는 중인지 색과 글자로 알린다. */
 export function OpenMark({ open }: { open: boolean }) {
@@ -11,7 +12,7 @@ export function OpenMark({ open }: { open: boolean }) {
         aria-hidden
         className={`mr-2 inline-block size-[0.65em] rounded-full ${open ? 'bg-open' : 'border-2 border-ink-soft'}`}
       />
-      {open ? '답변 받는 중' : '마감'}
+      {open ? t('답변 받는 중') : t('마감')}
     </span>
   );
 }
@@ -37,21 +38,19 @@ export function QuestionHeader({
       <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-4">
         {/* 좁은 휴대폰에서는 아이콘만 남기거나 빼서 한 줄에 담아 통계 자리를 남긴다. */}
         {brand && <span className="max-[479px]:hidden">{brand}</span>}
-        <span className="hidden text-2xl font-semibold md:inline">방 번호</span>
+        <span className="hidden text-2xl font-semibold md:inline">{t('방 번호')}</span>
         <RoomCode code={code} size="small" />
         {children}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 text-lg font-semibold sm:gap-x-8 sm:text-2xl">
         {live.open && live.timer && <TimeText timer={live.timer} className="text-3xl sm:text-5xl" />}
         <OpenMark open={live.open} />
-        <span className="whitespace-nowrap tabular-nums">
-          응답{' '}
+        <span className="whitespace-nowrap tabular-nums">{t('응답')}{' '}
           <strong data-testid="answer-count" className="text-3xl sm:text-4xl">
             {answered}
           </strong>
           {' / '}
-          <span data-testid="present-count">{present}</span>명
-        </span>
+          <span data-testid="present-count">{present}</span>{t('명')}</span>
       </div>
     </header>
   );

@@ -8,6 +8,7 @@ import { CHOICE_VIEWS, SHOWN } from './QuestionBoard';
 import { BOX } from './QuestionPicker';
 import { Chip } from './Step';
 import { ViewSwitch } from './ViewSwitch';
+import { t } from '../i18n';
 
 type Mode = 'qr' | 'question' | 'result';
 
@@ -73,39 +74,35 @@ export function ScreenCard({
 
   return (
     <section
-      aria-label="강의실 화면"
+      aria-label={t('강의실 화면')}
       className={`${CARD} flex flex-1 flex-col gap-2.5 border-2 border-accent! lg:p-4 short:gap-1.5 short:py-3`}
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-bold">강의실 화면</h2>
+        <h2 className="text-xl font-bold whitespace-nowrap">{t('강의실 화면')}</h2>
         {/* 다른 기기에서 띄운 창은 알 수 없으므로, 창을 띄울 수 없는 휴대폰에서는 말하지 않는다. */}
-        {!touch && <Chip tone={open ? 'good' : 'bad'}>{open ? '창 열림' : '창 닫힘'}</Chip>}
+        {!touch && <Chip tone={open ? 'good' : 'bad'}>{open ? t('창 열림') : t('창 닫힘')}</Chip>}
       </div>
       <div className="mx-auto w-full p-1 short:max-w-48">
         <ClassroomPreview>{view(true)}</ClassroomPreview>
       </div>
       {touch ? (
-        <button type="button" className={`${SECONDARY} min-h-12! px-2! text-lg!`} onClick={() => setLarge(true)}>
-          크게 미리 보기
-        </button>
+        <button type="button" className={`${SECONDARY} min-h-12! px-2! text-lg!`} onClick={() => setLarge(true)}>{t('크게 미리 보기')}</button>
       ) : (
         !open && (
           <button
             type="button"
             className={`${PRIMARY} min-h-12! px-2! text-lg! short:min-h-11!`}
             onClick={() => setBlocked(!openClassroom(room.code))}
-          >
-            강의실 창 열기
-          </button>
+          >{t('강의실 창 열기')}</button>
         )
       )}
       <ViewSwitch
         compact
-        label="지금 보일 것"
+        label={t('지금 보일 것')}
         options={[
           { value: 'qr', label: 'QR' },
-          { value: 'question', label: '문제만', disabled: !live },
-          { value: 'result', label: '문제+결과', disabled: !live },
+          { value: 'question', label: t('문제만'), disabled: !live },
+          { value: 'result', label: t('문제+결과'), disabled: !live },
         ]}
         value={mode}
         onChange={(next: Mode) => {
@@ -115,25 +112,23 @@ export function ScreenCard({
       {mode === 'qr' && (
         <p className={HINT}>
           {blocked && !open
-            ? '브라우저가 새 창을 막았습니다. 주소창의 팝업 차단을 풀거나, 위의 “QR 이미지 저장”으로 받은 그림을 띄우세요.'
+            ? t('브라우저가 새 창을 막았습니다. 주소창의 팝업 차단을 풀거나, 위의 “QR 이미지 저장”으로 받은 그림을 띄우세요.')
             : touch
-              ? '프로젝터에는 컴퓨터에서 이 방을 열어 강의실 창을 띄우세요. 이 휴대폰으로 그 창을 바꿀 수 있습니다.'
+              ? t('프로젝터에는 컴퓨터에서 이 방을 열어 강의실 창을 띄우세요. 이 휴대폰으로 그 창을 바꿀 수 있습니다.')
               : open
                 ? live
-                  ? '문제를 다시 보이려면 “문제만”을 누르세요.'
-                  : '퀴즈를 시작하면 문제로 저절로 바뀝니다.'
-                : '새 창을 프로젝터로 옮겨 “전체 화면”을 누르세요. 창이 열리지 않으면 “QR 이미지 저장”으로 받은 그림을 띄우세요.'}
+                  ? t('문제를 다시 보이려면 “문제만”을 누르세요.')
+                  : t('퀴즈를 시작하면 문제로 저절로 바뀝니다.')
+                : t('새 창을 프로젝터로 옮겨 “전체 화면”을 누르세요. 창이 열리지 않으면 “QR 이미지 저장”으로 받은 그림을 띄우세요.')}
         </p>
       )}
       {mode === 'question' && (
         <div>
-          <Check checked={settings.reveal} onChange={(reveal) => onSettings({ ...settings, reveal })}>
-            한 문제가 끝나면 결과 표시하기
-          </Check>
+          <Check checked={settings.reveal} onChange={(reveal) => onSettings({ ...settings, reveal })}>{t('한 문제가 끝나면 결과 표시하기')}</Check>
           <p className={HINT}>
             {settings.reveal
-              ? '마감하면 결과로 바뀌고, 다음 문제를 시작하면 다시 문제만 보입니다.'
-              : '마감해도 문제만 보입니다. 결과는 “문제+결과”를 누르면 나옵니다.'}
+              ? t('마감하면 결과로 바뀌고, 다음 문제를 시작하면 다시 문제만 보입니다.')
+              : t('마감해도 문제만 보입니다. 결과는 “문제+결과”를 누르면 나옵니다.')}
           </p>
         </div>
       )}
@@ -142,18 +137,16 @@ export function ScreenCard({
           {live.round === 2 && !live.open && (
             <ViewSwitch
               compact
-              label="보일 투표"
+              label={t('보일 투표')}
               options={SHOWN}
               value={live.shown}
               onChange={(shown) => void onChange({ shown })}
             />
           )}
           {live.type === 'choice' && !(live.round === 2 && live.shown === 'both') && (
-            <div className="flex items-center justify-between gap-3 text-base font-semibold">
-              차트
-              <ViewSwitch
+            <div className="flex items-center justify-between gap-3 text-base font-semibold">{t('차트')}<ViewSwitch
                 compact
-                label="차트 모양"
+                label={t('차트 모양')}
                 options={CHOICE_VIEWS}
                 value={settings.chart}
                 onChange={(chart) => void onSettings({ ...settings, chart })}
@@ -166,13 +159,10 @@ export function ScreenCard({
               // 답을 받는 동안 공개하면 보고 고칠 수 있다.
               disabled={live.open}
               onChange={(show) => onChange({ answer: show ? correct : null })}
-            >
-              정답 표시{live.open && ' (마감한 뒤에)'}
+            >{t('정답 표시')}{live.open && t(' (마감한 뒤에)')}
             </Check>
           )}
-          <Check checked={settings.stats} onChange={(stats) => onSettings({ ...settings, stats })}>
-            다음 문제부터 투표 중에도 결과 보이기
-          </Check>
+          <Check checked={settings.stats} onChange={(stats) => onSettings({ ...settings, stats })}>{t('다음 문제부터 투표 중에도 결과 보이기')}</Check>
         </div>
       )}
       {large && <Large onClose={() => setLarge(false)}>{view(false)}</Large>}
@@ -189,7 +179,7 @@ function Large({ onClose, children }: { onClose: () => void; children: ReactNode
   return (
     <dialog
       ref={ref}
-      aria-label="강의실 화면 미리 보기"
+      aria-label={t('강의실 화면 미리 보기')}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -197,10 +187,8 @@ function Large({ onClose, children }: { onClose: () => void; children: ReactNode
       className="m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-page p-0 text-left text-ink"
     >
       <div className="sticky top-0 z-10 flex min-h-14 items-center justify-between gap-4 bg-ink px-5 text-lg font-semibold text-white">
-        <span>강의실 화면 미리 보기</span>
-        <button type="button" className="min-h-12 shrink-0 font-bold underline underline-offset-4" onClick={onClose}>
-          교수 화면으로
-        </button>
+        <span>{t('강의실 화면 미리 보기')}</span>
+        <button type="button" className="min-h-12 shrink-0 font-bold underline underline-offset-4" onClick={onClose}>{t('교수 화면으로')}</button>
       </div>
       {children}
     </dialog>

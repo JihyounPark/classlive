@@ -14,7 +14,7 @@ test('올바른 방은 그대로 읽는다', () => {
     entry: 'open',
     clearedAt: 0,
     lobby: false,
-    live: { ...live, baseId: 'q1', round: 1, shown: 'both', once: false, timer: null, qr: false, review: false, answer: null },
+    live: { ...live, baseId: 'q1', round: 1, shown: 'both', once: false, timer: null, qr: false, review: false, answer: null, en: null },
   });
   expect(read({ answer: 1 }).live?.answer).toBe(1);
   expect(read({ answer: 5 }).live?.answer).toBeNull();
@@ -65,4 +65,13 @@ test('답은 숫자와 글자만 읽는다', () => {
   expect(parseAnswer(undefined)).toBeNull();
   // 보고 있다는 표시는 답이 아니다.
   expect(parseAnswer({ value: PRESENT })).toBeNull();
+});
+
+test('영어는 모양이 맞고 보기 수가 원문과 같을 때만 읽는다', () => {
+  const en = (value: unknown) => parseRoom('1234', { live: { ...live, en: value } }).live?.en;
+  expect(en({ text: 'Question', options: ['A', 'B'] })).toEqual({ text: 'Question', options: ['A', 'B'] });
+  for (const broken of [undefined, 3, { text: 'Question', options: ['A'] }, { options: ['A', 'B'] }]) expect(en(broken)).toBeNull();
+  const saved = parseQuestion('q', { ...live, english: [{ from: '가', to: 'A', edited: true }, { from: 1 }, null] });
+  expect(saved?.english).toEqual([{ from: '가', to: 'A', edited: true }]);
+  expect(parseQuestion('q', live)?.english).toEqual([]);
 });

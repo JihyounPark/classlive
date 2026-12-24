@@ -11,8 +11,22 @@ export interface QuestionBody {
   options: string[];
 }
 
+/** 원문 한 토막과 그 영어 */
+export interface EnglishText {
+  from: string;
+  to: string;
+  /** 선생님이 고친 영어. 자동 번역이 덮어쓰지 않는다. */
+  edited: boolean;
+}
+
+/** 영어 화면에서 text와 options는 영어이고, original에 선생님이 쓴 원문이 있다. */
+interface Translated {
+  english?: EnglishText[];
+  original?: Pick<QuestionBody, 'text' | 'options'>;
+}
+
 /** 선생님이 새로 쓴 문제 */
-export interface QuestionDraft extends QuestionBody {
+export interface QuestionDraft extends QuestionBody, Translated {
   /** 객관식의 정답 보기 번호(0부터). 정답이 없는 문제는 null */
   answer: number | null;
   /** 주관식 연습에서 가상 학생이 쓸 예상 답 */
@@ -129,7 +143,9 @@ export interface Library {
 }
 
 /** 지금 진행 중인 문제. 학생은 이것만 볼 수 있다. */
-export interface LiveQuestion extends QuestionBody {
+export interface LiveQuestion extends QuestionBody, Translated {
+  /** 영어로 보는 학생에게 보일 문제. 아직 번역하지 않았으면 없다. */
+  en?: Pick<QuestionBody, 'text' | 'options'> | null;
   /** 답이 모이는 자리. 다시 투표 중이면 문제의 id와 다르다. */
   questionId: string;
   /** 문제 목록에서의 id */
@@ -165,7 +181,7 @@ export interface Room {
 
 /** 진행 중인 문제에서 교수가 바꿀 수 있는 것 */
 export type LiveChange = Partial<
-  Pick<LiveQuestion, 'open' | 'showResult' | 'answer' | 'timer' | 'shown' | 'qr'>
+  Pick<LiveQuestion, 'open' | 'showResult' | 'answer' | 'timer' | 'shown' | 'qr' | 'en'>
 >;
 
 export interface StartOptions {
@@ -257,6 +273,11 @@ export interface QuizBackend {
   watchLibrary(onChange: (library: Library) => void, onError: () => void): Unsubscribe;
   /** id가 없으면 새로 만든다. */
   saveLibraryQuestion(draft: QuestionDraft, id?: string): Promise<void>;
+  /**
+   * 자동 번역을 문제와 함께 저장한다. 선생님이 고친 영어는 덮어쓰지 않는다.
+   * code가 null이면 만들어 둔 문제, 아니면 그 방의 문제다.
+   */
+  saveEnglish(code: string | null, questionId: string, english: EnglishText[]): Promise<void>;
   /** 문제를 지우고, 들어 있던 그룹에서도 뺀다. */
   deleteLibraryQuestion(id: string): Promise<void>;
   /** 이미 똑같은 문제가 있으면 건너뛰고, 새로 넣은 수를 돌려준다. */

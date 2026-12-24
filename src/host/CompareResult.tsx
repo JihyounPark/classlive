@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { AnswerValue } from '../data';
 import { CorrectBadge } from '../ui/CorrectBadge';
 import { tallyChoices, tallyScale, type TallyRow } from './tally';
+import { t } from '../i18n';
 
 const GROW = { duration: 0.45, ease: 'easeOut' } as const;
 
@@ -21,7 +22,7 @@ function Bar({ name, row, first = false }: { name: string; row: TallyRow; first?
         />
       </div>
       <p className="flex w-24 shrink-0 items-baseline justify-end gap-x-2 leading-tight whitespace-nowrap tabular-nums @2xl:w-44">
-        <strong className="text-xl @2xl:text-3xl">{row.count}명</strong>
+        <strong className="text-xl @2xl:text-3xl">{t('{1}명', row.count)}</strong>
         <span className="w-10 text-right text-base text-ink-soft @2xl:w-16 @2xl:text-2xl">{row.percent}%</span>
       </p>
     </div>
@@ -53,8 +54,8 @@ export function ChoiceCompare({
               {option}
               {index === correct && <CorrectBadge />}
             </p>
-            <Bar name="처음" row={before[index]!} first />
-            <Bar name="다시" row={after[index]!} />
+            <Bar name={t('처음')} row={before[index]!} first />
+            <Bar name={t('다시')} row={after[index]!} />
           </div>
         </li>
       ))}
@@ -77,15 +78,13 @@ export function ScaleCompare({
   const average = (name: string, value: number | null, mark: string) => (
     <span className="flex items-baseline gap-2">
       <span aria-hidden className={`inline-block size-[0.8em] rounded-sm ${mark}`} />
-      {name} 평균
-      <strong className="text-4xl tabular-nums @2xl:text-5xl">{value === null ? '-' : value.toFixed(1)}</strong>점
-    </span>
+      {name}{' '}{t('평균')}<strong className="text-4xl tabular-nums @2xl:text-5xl">{value === null ? '-' : value.toFixed(1)}</strong>{t('점')}</span>
   );
   return (
     <div className="flex flex-1 flex-col justify-center gap-4">
       <p className="flex flex-wrap justify-center gap-x-10 gap-y-1 text-xl font-semibold @2xl:text-2xl">
-        {average('처음', before.average, 'bg-bar-first')}
-        {average('다시', after.average, 'bg-bar')}
+        {average(t('처음'), before.average, 'bg-bar-first')}
+        {average(t('다시'), after.average, 'bg-bar')}
       </p>
       <ol className="mx-auto grid w-full max-w-5xl grid-cols-5 gap-2 @2xl:gap-6">
         {after.rows.map((row, index) => (
@@ -94,9 +93,9 @@ export function ScaleCompare({
               {[before.rows[index]!, row].map((bar, round) => (
                 <div key={round} className="flex h-full min-w-0 flex-col justify-end">
                   <p className="text-center text-base font-bold whitespace-nowrap tabular-nums @2xl:text-2xl">
-                    <span className="sr-only">{round === 0 ? '처음' : '다시'} </span>
+                    <span className="sr-only">{round === 0 ? t('처음') : t('다시')} </span>
                     {bar.count}
-                    <span className="@max-2xl:sr-only">명</span>
+                    <span className="@max-2xl:sr-only">{t('명')}</span>
                   </p>
                   <motion.div
                     className={`shrink-0 rounded-t-[4px] ${round === 0 ? 'bg-bar-first' : 'bg-bar'}`}
@@ -126,10 +125,10 @@ export function ShortCompare({ first, second }: { first: ReactNode; second: Reac
   return (
     <div className="grid flex-1 gap-6 @3xl:grid-cols-2">
       {[
-        { name: '처음', mark: 'bg-bar-first', result: first },
-        { name: '다시', mark: 'bg-bar', result: second },
+        { name: t('처음'), mark: 'bg-bar-first', result: first },
+        { name: t('다시'), mark: 'bg-bar', result: second },
       ].map(({ name, mark, result }) => (
-        <section key={name} aria-label={`${name} 낸 답`} className="flex min-w-0 flex-col rounded-2xl border border-line p-3">
+        <section key={name} aria-label={t('{1} 낸 답', name)} className="flex min-w-0 flex-col rounded-2xl border border-line p-3">
           <h2 className="flex items-center gap-3 text-2xl font-bold">
             <span aria-hidden className={`size-5 rounded-sm ${mark}`} />
             {name}

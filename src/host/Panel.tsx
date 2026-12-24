@@ -37,6 +37,8 @@ import { useHideContent } from './useHideContent';
 import { useRounds } from './useRounds';
 import { useSettled } from './useSettled';
 import { ViewSwitch } from './ViewSwitch';
+import { englishOf, missingEnglish, originalOf } from '../data/english';
+import { t } from '../i18n';
 
 const SMALL_BUTTON = 'min-h-12! px-1! text-lg! leading-tight short:text-base!';
 const MAIN_BUTTON = 'w-full px-2!';
@@ -44,9 +46,9 @@ const TEXT_LINK = 'min-h-10 text-base font-semibold text-accent-deep underline u
 
 type Tab = 'entry' | 'run' | 'screen';
 const TABS: { value: Tab; label: string }[] = [
-  { value: 'entry', label: '입장' },
-  { value: 'run', label: '진행' },
-  { value: 'screen', label: '강의실 화면' },
+  { value: 'entry', get label() { return t('입장'); } },
+  { value: 'run', get label() { return t('진행'); } },
+  { value: 'screen', get label() { return t('강의실 화면'); } },
 ];
 
 /** 가상 학생으로 연습하는 중일 때만 있다. */
@@ -106,6 +108,12 @@ export function Panel({
   }, [voting]);
   const showAll = results === 'all' && asked;
 
+  // 문제를 낸 뒤에 번역이 끝났으면 영어로 보는 학생에게도 보낸다. 그 사이 원문을 고친 문제는 그대로 둔다.
+  const late = lateEnglish(live, current);
+  useEffect(() => {
+    if (late) backend.updateLive(code, { en: JSON.parse(late) as LiveQuestion['en'] }).catch(() => {});
+  }, [backend, code, late]);
+
   const change = (part: LiveChange) => run(() => backend.updateLive(code, part));
   const saveSettings = (changed: RoomSettings) =>
     run(async () => {
@@ -130,13 +138,13 @@ export function Panel({
   const main = `${PRIMARY} ${MAIN_BUTTON}`;
 
   const status = open ? (
-    <Chip tone="good">답변 받는 중</Chip>
+    <Chip tone="good">{t('답변 받는 중')}</Chip>
   ) : done ? (
-    <Chip tone="plain">모두 마침</Chip>
+    <Chip tone="plain">{t('모두 마침')}</Chip>
   ) : live && !live.review ? (
-    <Chip tone="plain">마감</Chip>
+    <Chip tone="plain">{t('마감')}</Chip>
   ) : (
-    <Chip tone="plain">{asked ? '다음 문제 대기' : '시작 전'}</Chip>
+    <Chip tone="plain">{asked ? t('다음 문제 대기') : t('시작 전')}</Chip>
   );
 
   const left = questions?.filter((question) => !question.asked) ?? [];
@@ -145,11 +153,8 @@ export function Panel({
   const countdown = live && !open && live.timer && next && (
     <p key="countdown" className="flex flex-wrap items-center justify-between gap-x-3 text-lg font-semibold">
       <span>
-        <TimeText timer={live.timer} /> 뒤 다음 문제
-      </span>
-      <button type="button" className={TEXT_LINK} disabled={busy} onClick={() => void change({ timer: null })}>
-        자동 넘기기 멈추기
-      </button>
+        <TimeText timer={live.timer} />{' '}{t('뒤 다음 문제')}</span>
+      <button type="button" className={TEXT_LINK} disabled={busy} onClick={() => void change({ timer: null })}>{t('자동 넘기기 멈추기')}</button>
     </p>
   );
 
@@ -168,49 +173,47 @@ export function Panel({
         <div key="open" className="flex flex-wrap gap-2">
           {timer && (
             <div key="time" className="grid flex-1 basis-60 grid-cols-2 gap-2">
-              {button('extend', '+ 10초', () => void change({ timer: extendTimer(timer, 10) }))}
-              {button('pause', timer.endsAt === null ? '시간 다시 재기' : '시간 멈추기', () =>
+              {button('extend', t('+ 10초'), () => void change({ timer: extendTimer(timer, 10) }))}
+              {button('pause', timer.endsAt === null ? t('시간 다시 재기') : t('시간 멈추기'), () =>
                 void change({ timer: timer.endsAt === null ? resumeTimer(timer) : pauseTimer(timer) }),
               )}
             </div>
           )}
-          {button('close', '지금 마감', () => void run(close), `${PRIMARY} flex-1 basis-44 px-2! max-lg:min-h-12!`)}
+          {button('close', t('지금 마감'), () => void run(close), `${PRIMARY} flex-1 basis-44 px-2! max-lg:min-h-12!`)}
         </div>
       );
     }
     if (questions.length === 0) {
       return practice ? null : (
         <div key="empty" className="grid gap-2">
-          <p className="text-lg font-semibold">아직 문제가 없습니다.</p>
-          {button('import', '만들어 둔 문제 넣기', () => setDialog('import'), main)}
-          <Link to={`/host/${code}/edit`} className={`${SECONDARY} ${SMALL_BUTTON} flex items-center justify-center`}>
-            새 문제 쓰기
-          </Link>
+          <p className="text-lg font-semibold">{t('아직 문제가 없습니다.')}</p>
+          {button('import', t('만들어 둔 문제 넣기'), () => setDialog('import'), main)}
+          <Link to={`/host/${code}/edit`} className={`${SECONDARY} ${SMALL_BUTTON} flex items-center justify-center`}>{t('새 문제 쓰기')}</Link>
         </div>
       );
     }
     if (!asked && next) {
       return button(
         'start',
-        '퀴즈 시작',
+        t('퀴즈 시작'),
         () => void run(advance),
         `${main} max-lg:min-h-12!`,
       );
     }
     const again =
       current &&
-      button('revote', current.revoted ? '두 번째 투표 다시' : '토론하고 다시 투표', () =>
+      button('revote', current.revoted ? t('두 번째 투표 다시') : t('토론하고 다시 투표'), () =>
         // 두 번째 투표를 다시 하면 그때 받은 답이 지워지므로 먼저 묻는다.
         current.revoted ? setDialog('again') : void run(() => revote(current)),
       );
-    const back = live && !live.review && button('reopen', '마감 취소', () => void run(reopen));
+    const back = live && !live.review && button('reopen', t('마감 취소'), () => void run(reopen));
     return (
       <div key="closed" className="grid gap-2">
-        {done && <p className="text-lg font-bold max-lg:hidden">모든 문제를 냈습니다</p>}
+        {done && <p className="text-lg font-bold max-lg:hidden">{t('모든 문제를 냈습니다')}</p>}
         {next &&
           button(
             'next',
-            live ? `다음 문제 (${nextIndex + 1}번)` : `${nextIndex + 1}번 문제부터 이어서 시작`,
+            live ? t('다음 문제 ({1}번)', nextIndex + 1) : t('{1}번 문제부터 이어서 시작', nextIndex + 1),
             () => void run(advance),
             main,
           )}
@@ -218,14 +221,12 @@ export function Panel({
         {(back || again) && pair('undo', <>{back}{again}</>)}
         {done &&
           (practice ? (
-            button('restart', '처음부터 다시', practice.onRestart, main)
+            button('restart', t('처음부터 다시'), practice.onRestart, main)
           ) : (
             <>
-              {button('end', '방 끝내기', () => setDialog('end'), main)}
-              <p className="text-base leading-snug text-ink-soft max-lg:hidden">
-                끝내면 결과만 남고 이어서 열 수 없습니다. 끝내지 않고 나갈 수도 있습니다.
-              </p>
-              {button('import', '문제 더 넣기', () => setDialog('import'))}
+              {button('end', t('방 끝내기'), () => setDialog('end'), main)}
+              <p className="text-base leading-snug text-ink-soft max-lg:hidden">{t('끝내면 결과만 남고 이어서 열 수 없습니다. 끝내지 않고 나갈 수도 있습니다.')}</p>
+              {button('import', t('문제 더 넣기'), () => setDialog('import'))}
             </>
           ))}
       </div>
@@ -234,16 +235,14 @@ export function Panel({
 
   const editable = !asked || adjusting;
   const list = questions && questions.length > 0 && (
-    <section aria-label="문제 순서" className="min-h-0">
+    <section aria-label={t('문제 순서')} className="min-h-0">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-lg font-bold">문제 {questions.length}개</h3>
+        <h3 className="text-lg font-bold">{t('문제 {1}개', questions.length)}</h3>
         <span className="flex gap-4">
           <button type="button" className={TEXT_LINK} onClick={() => setHidden(!hidden)}>
-            {hidden ? '내용 보이기' : '내용 가리기'}
+            {hidden ? t('내용 보이기') : t('내용 가리기')}
           </button>
-          <button type="button" className={TEXT_LINK} onClick={() => setDialog('preview')}>
-            미리보기
-          </button>
+          <button type="button" className={TEXT_LINK} onClick={() => setDialog('preview')}>{t('미리보기')}</button>
         </span>
       </div>
       <ol className="mt-1 grid grid-cols-1 gap-0.5">
@@ -265,11 +264,11 @@ export function Panel({
               <span
                 className={`min-w-0 flex-1 truncate text-base font-semibold ${question.asked && !now ? 'text-ink-soft' : ''}`}
               >
-                {hidden && !question.asked ? `문제 ${index + 1} (내용 가림)` : question.text}
+                {hidden && !question.asked ? t('문제 {1} (내용 가림)', index + 1) : question.text}
               </span>
               {!question.asked && editable ? (
                 <TimeSelect
-                  label={`${index + 1}번 풀이 시간`}
+                  label={t('{1}번 풀이 시간', index + 1)}
                   value={question.seconds}
                   onChange={(seconds) => setTime([question.id], seconds)}
                   className="min-h-10! border-0! bg-transparent! px-1! text-base! text-ink-soft"
@@ -277,11 +276,11 @@ export function Panel({
               ) : (
                 <span className={`shrink-0 text-base font-semibold ${now ? 'text-accent-deep' : 'text-ink-soft'}`}>
                   {now && open
-                    ? '진행 중'
+                    ? t('진행 중')
                     : question.revoted
-                      ? '다시 투표함'
+                      ? t('다시 투표함')
                       : question.asked
-                        ? '완료'
+                        ? t('완료')
                         : secondsText(question.seconds)}
                 </span>
               )}
@@ -295,28 +294,27 @@ export function Panel({
   const adjust = asked && !done && (
     <div>
       <button type="button" aria-expanded={adjusting} className={LINK} onClick={() => setAdjusting(!adjusting)}>
-        <span aria-hidden>{adjusting ? '▾' : '▸'}</span> 퀴즈 설정 바꾸기
-      </button>
+        <span aria-hidden>{adjusting ? '▾' : '▸'}</span>{' '}{t('퀴즈 설정 바꾸기')}</button>
       {adjusting && (
         <>
           {quick}
-          <p className="mt-2 text-base text-ink-soft">다음에 시작하는 문제부터 적용됩니다.</p>
+          <p className="mt-2 text-base text-ink-soft">{t('다음에 시작하는 문제부터 적용됩니다.')}</p>
         </>
       )}
     </div>
   );
   const alert = (
     <p role="alert" className="text-lg font-semibold text-danger empty:hidden">
-      {progress.failed ? '문제를 읽지 못했습니다. 화면을 새로고침해 주세요.' : error}
+      {progress.failed ? t('문제를 읽지 못했습니다. 화면을 새로고침해 주세요.') : error}
     </p>
   );
   const which = (
     <ViewSwitch
       compact
-      label="투표 현황 보기"
+      label={t('투표 현황 보기')}
       options={[
-        { value: 'one', label: '이 문제' },
-        { value: 'all', label: '전체 결과', disabled: !asked },
+        { value: 'one', label: t('이 문제') },
+        { value: 'all', label: t('전체 결과'), disabled: !asked },
       ]}
       value={showAll ? 'all' : 'one'}
       onChange={setResults}
@@ -337,20 +335,18 @@ export function Panel({
   );
 
   const leaving = practice ? (
-    button('exit', '연습 끝내기', practice.onExit, `${SECONDARY} ${SMALL_BUTTON} px-4!`)
+    button('exit', t('연습 끝내기'), practice.onExit, `${SECONDARY} ${SMALL_BUTTON} px-4!`)
   ) : running ? (
     <>
-      {button('away', '잠깐 나갔다 오기', () => navigate('/host/rooms'), `${SECONDARY} ${SMALL_BUTTON} px-4!`)}
-      {button('stop', '투표 종료하고 나가기', () => setDialog('stop'), `${DANGER_LINE} ${SMALL_BUTTON} px-4!`)}
+      {button('away', t('잠깐 나갔다 오기'), () => navigate('/host/rooms'), `${SECONDARY} ${SMALL_BUTTON} px-4!`)}
+      {button('stop', t('투표 종료하고 나가기'), () => setDialog('stop'), `${DANGER_LINE} ${SMALL_BUTTON} px-4!`)}
     </>
   ) : (
     <>
       {!asked && !!questions?.length && (
-        <Link to={`/host/${code}/practice`} className={`${LINK} flex items-center`}>
-          가상 학생으로 연습
-        </Link>
+        <Link to={`/host/${code}/practice`} className={`${LINK} flex items-center`}>{t('가상 학생으로 연습')}</Link>
       )}
-      {button('leave', '나가기', exit, `${SECONDARY} ${SMALL_BUTTON} px-5!`)}
+      {button('leave', t('나가기'), exit, `${SECONDARY} ${SMALL_BUTTON} px-5!`)}
     </>
   );
 
@@ -388,9 +384,9 @@ export function Panel({
       {dialog === 'again' && current && (
         <ConfirmStep
           danger
-          title="두 번째 투표를 다시 할까요?"
-          text="두 번째 투표에서 받은 답을 지우고 새로 받습니다. 처음 투표의 답은 그대로 남습니다."
-          confirm="지우고 다시 투표"
+          title={t('두 번째 투표를 다시 할까요?')}
+          text={t('두 번째 투표에서 받은 답을 지우고 새로 받습니다. 처음 투표의 답은 그대로 남습니다.')}
+          confirm={t('지우고 다시 투표')}
           onConfirm={() => revote(current)}
           onClose={closeDialog}
         />
@@ -414,9 +410,9 @@ export function Panel({
             {entry}
             {screen}
           </div>
-          <section aria-label="퀴즈 진행" className={`${CARD} flex min-h-0 flex-col gap-3 overflow-y-auto short:py-3`}>
+          <section aria-label={t('퀴즈 진행')} className={`${CARD} flex min-h-0 flex-col gap-3 overflow-y-auto short:py-3`}>
             <div className="flex items-center justify-between gap-2">
-              <Step number={2}>퀴즈 진행</Step>
+              <Step number={2}>{t('퀴즈 진행')}</Step>
               {status}
             </div>
             {live && open && live.timer && (
@@ -431,9 +427,9 @@ export function Panel({
             {list && <div className="border-t border-line pt-2">{list}</div>}
             {adjust}
           </section>
-          <section aria-label="투표 현황" className={`${CARD} flex min-h-0 flex-col gap-2 overflow-y-auto`}>
+          <section aria-label={t('투표 현황')} className={`${CARD} flex min-h-0 flex-col gap-2 overflow-y-auto`}>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <Step number={3}>투표 현황</Step>
+              <Step number={3}>{t('투표 현황')}</Step>
               <div className="ml-auto flex items-center gap-4">
                 {live && !showAll && <Answered code={code} live={live} />}
                 {which}
@@ -455,30 +451,20 @@ export function Panel({
         <span className="ml-auto text-base font-bold text-open tabular-nums">
           <Joined code={code} />
         </span>
-        <MoreMenu label="나가기와 다른 메뉴">
+        <MoreMenu label={t('나가기와 다른 메뉴')}>
           {practice ? (
-            <button type="button" onClick={practice.onExit}>
-              연습 끝내기
-            </button>
+            <button type="button" onClick={practice.onExit}>{t('연습 끝내기')}</button>
           ) : running ? (
             <>
-              <button type="button" onClick={() => navigate('/host/rooms')}>
-                잠깐 나갔다 오기
-              </button>
-              <button type="button" className="text-danger" onClick={() => setDialog('stop')}>
-                투표 종료하고 나가기
-              </button>
+              <button type="button" onClick={() => navigate('/host/rooms')}>{t('잠깐 나갔다 오기')}</button>
+              <button type="button" className="text-danger" onClick={() => setDialog('stop')}>{t('투표 종료하고 나가기')}</button>
             </>
           ) : (
             <>
               {!asked && !!questions?.length && (
-                <button type="button" onClick={() => navigate(`/host/${code}/practice`)}>
-                  가상 학생으로 연습
-                </button>
+                <button type="button" onClick={() => navigate(`/host/${code}/practice`)}>{t('가상 학생으로 연습')}</button>
               )}
-              <button type="button" onClick={exit}>
-                나가기
-              </button>
+              <button type="button" onClick={exit}>{t('나가기')}</button>
             </>
           )}
         </MoreMenu>
@@ -493,8 +479,7 @@ export function Panel({
                 <div className="flex flex-wrap items-center justify-between gap-x-3">
                   <span className="flex items-center gap-3 text-base font-semibold text-ink-soft">
                     {open && live.timer ? <TimeText timer={live.timer} className="text-3xl" /> : null}
-                    {at + 1}번 문제
-                  </span>
+                    {t('{1}번 문제', at + 1)}</span>
                   <span className="flex items-center gap-3">
                     <Answered code={code} live={live} />
                     {status}
@@ -524,7 +509,7 @@ export function Panel({
         {tab === 'entry' && !asked && (next || questions?.length === 0) && (
           <div className="px-4 py-2">{actions()}</div>
         )}
-        <div role="tablist" aria-label="제어판" className="grid grid-cols-3 border-t border-line pb-[env(safe-area-inset-bottom)]">
+        <div role="tablist" aria-label={t('제어판')} className="grid grid-cols-3 border-t border-line pb-[env(safe-area-inset-bottom)]">
           {TABS.map(({ value, label }) => (
             <button
               key={value}
@@ -547,9 +532,18 @@ export function Panel({
   );
 }
 
+/** 학생에게 아직 보내지 않은 영어. 화면을 그릴 때마다 다시 보내지 않도록 글자로 견준다. */
+function lateEnglish(live: LiveQuestion | null, current: SavedQuestion | undefined): string | null {
+  const english = current && englishOf(current);
+  if (!live || !english || missingEnglish(current).length > 0) return null;
+  const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
+  if (!same(originalOf(live), originalOf(current))) return null;
+  return live.en && same(live.en, english) ? null : JSON.stringify(english);
+}
+
 function Joined({ code }: { code: string }) {
   const joined = useJoined(code);
-  return <>{joined ?? '-'}명 들어옴</>;
+  return <>{t('{1}명 들어옴', joined ?? '-')}</>;
 }
 
 function Answered({ code, live }: { code: string; live: LiveQuestion }) {
@@ -559,8 +553,7 @@ function Answered({ code, live }: { code: string; live: LiveQuestion }) {
       <strong data-testid="answer-count" className="text-3xl text-ink">
         {values.length}
       </strong>{' '}
-      / <span data-testid="present-count">{present}</span>명 응답
-    </p>
+      / <span data-testid="present-count">{present}</span>{t('명 응답')}</p>
   );
 }
 
@@ -569,9 +562,7 @@ function LiveBoard({ room, live, correct }: { room: Room; live: LiveQuestion; co
   const { values, first, failed } = useRounds(room.code, live);
   if (failed) {
     return (
-      <p role="alert" className="text-lg font-semibold text-danger">
-        응답을 받지 못하고 있습니다. 화면을 새로고침해 주세요.
-      </p>
+      <p role="alert" className="text-lg font-semibold text-danger">{t('응답을 받지 못하고 있습니다. 화면을 새로고침해 주세요.')}</p>
     );
   }
   return (
@@ -592,10 +583,8 @@ function Waiting({ asked }: { asked: boolean }) {
   return (
     <div className="m-auto grid w-full max-w-2xl gap-6 py-6 text-center">
       <p className="text-2xl leading-snug font-bold text-ink-soft">
-        {asked ? '다음 문제를 시작하면 여기에' : '퀴즈를 시작하면 여기에'}
-        <br />
-        답이 실시간으로 쌓입니다
-      </p>
+        {asked ? t('다음 문제를 시작하면 여기에') : t('퀴즈를 시작하면 여기에')}
+        <br />{t('답이 실시간으로 쌓입니다')}</p>
       <div aria-hidden className="grid gap-5 opacity-60">
         {[1, 2, 3, 4].map((bar) => (
           <div key={bar} className="flex items-center gap-4">

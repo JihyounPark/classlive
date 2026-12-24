@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 const WIDTH = 1200;
 const QR = 900;
 const FONT = '"Pretendard Variable", Pretendard, sans-serif';
@@ -7,7 +9,7 @@ const FONT = '"Pretendard Variable", Pretendard, sans-serif';
  * 이 기기 안에서 그리고, 주소를 밖으로 보내지 않는다.
  */
 export async function saveQrImage(qr: HTMLCanvasElement, { address, code }: { address: string; code: string }) {
-  const guide = '카메라로 QR을 찍거나 접속해 방 번호를 입력하세요';
+  const guide = t('카메라로 QR을 찍거나 접속해 방 번호를 입력하세요');
   // 글꼴을 받기 전에 그리면 다른 글꼴로 남는다.
   await document.fonts.load(`700 48px ${FONT}`, guide + address + code).catch(() => {});
   const canvas = document.createElement('canvas');

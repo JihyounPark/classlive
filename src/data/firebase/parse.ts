@@ -1,6 +1,7 @@
 import {
   answersId,
   type AnswerValue,
+  type EnglishText,
   type Library,
   type LiveQuestion,
   type QuestionBody,
@@ -28,6 +29,21 @@ function parseCorrect(value: unknown, { type, options }: QuestionBody): number |
   return type === 'choice' && typeof value === 'number' && options[value] !== undefined ? value : null;
 }
 
+/** 영어 화면이 생기기 전에 만든 문제에는 없다. */
+export function parseEnglish(value: unknown): EnglishText[] {
+  return (Array.isArray(value) ? value : []).flatMap((entry) =>
+    isRecord(entry) && typeof entry.from === 'string' && typeof entry.to === 'string'
+      ? { from: entry.from, to: entry.to, edited: entry.edited === true }
+      : [],
+  );
+}
+
+/** 보기의 수가 원문과 다르면 답의 번호가 어긋나므로 쓰지 않는다. */
+function parseLiveEnglish(data: unknown, { type, options }: QuestionBody): LiveQuestion['en'] {
+  const english = isRecord(data) ? parseBody({ ...data, type }) : null;
+  return english?.options.length === options.length ? { text: english.text, options: english.options } : null;
+}
+
 const MAX_SECONDS = 3600;
 
 /** 풀이 시간이 생기기 전에 만든 문제는 제한이 없다. */
@@ -43,6 +59,7 @@ function parseDraft(data: Record<string, unknown>): QuestionDraft | null {
     answer: parseCorrect(data.answer, body),
     samples: samples.filter((sample) => typeof sample === 'string'),
     seconds: parseSeconds(data.seconds),
+    english: parseEnglish(data.english),
   };
 }
 
@@ -79,6 +96,7 @@ function parseLive(data: unknown, shift: ClockShift): LiveQuestion | null {
     timer: parseTimer(data.timer, shift),
     qr: data.qr === true,
     ...body,
+    en: parseLiveEnglish(data.en, body),
     open: open === true,
     showResult: showResult === true,
     review: data.review === true,
