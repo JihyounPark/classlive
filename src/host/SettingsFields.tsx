@@ -71,7 +71,7 @@ export function SettingsFields({
           {
             value: true,
             label: '자동으로 넘기기',
-            note: `마감하면 결과와 정답을 강의실에 ${RESULT_SECONDS}초 보여 준 뒤 넘어갑니다.`,
+            note: `마감하고 ${RESULT_SECONDS}초 뒤 넘어갑니다.`,
           },
         ]}
       />

@@ -42,16 +42,33 @@ export const answersId = (questionId: string, round: Round) =>
 export interface RoomSettings {
   /** 한 번만 낼 수 있다. 아니면 마감 전까지 바꿀 수 있다. */
   once: boolean;
-  /** 마감하면 결과를 잠깐 보인 뒤 다음 문제로 저절로 넘어간다. */
+  /** 마감하고 잠깐 뒤 다음 문제로 저절로 넘어간다. */
   auto: boolean;
+  /** 마감하면 강의실 화면을 결과로 바꾼다. 아니면 문제만 보인 채로 둔다. */
+  reveal: boolean;
+  /** 답을 받는 동안에도 강의실 화면에 결과를 보이며 시작한다. */
+  stats: boolean;
+  /** 강의실 화면의 객관식 차트 모양 */
+  chart: ChoiceView;
 }
 
-export const DEFAULT_SETTINGS: RoomSettings = { once: false, auto: false };
+export type ChoiceView = 'bar' | 'pie';
+
+/** 먼저 낸 답에 끌리지 않게 투표 중에는 결과를 숨기고, 마감하면 보인다. */
+export const DEFAULT_SETTINGS: RoomSettings = {
+  once: false,
+  auto: false,
+  reveal: true,
+  stats: false,
+  chart: 'bar',
+};
 
 /**
- * open: 누구나 들어온다. locked: 먼저 들어온 휴대폰만 계속 쓴다. ended: 아무도 들어올 수 없고 결과만 남는다.
+ * open: 누구나 들어온다. locked: 먼저 들어온 휴대폰만 계속 쓴다.
+ * left: 선생님이 나간 방. 먼저 들어온 휴대폰은 기다리고, 이어서 다시 열 수 있다.
+ * ended: 끝난 방. 아무도 들어올 수 없고 결과만 남는다. 다시 열 수 없다.
  */
-export type Entry = 'open' | 'locked' | 'ended';
+export type Entry = 'open' | 'locked' | 'left' | 'ended';
 
 /** 남은 시간. 답을 받는 동안에는 풀이 시간이고, 마감한 뒤에는 다음 문제로 넘어가기까지의 시간이다. */
 export interface Timer {
@@ -79,13 +96,26 @@ export interface QuestionGroup {
   questionIds: string[];
 }
 
+/**
+ * 방 목록의 한 줄. 한 번 만든 방은 같은 문제로 여러 번 열 수 있고, 그렇게 연 방마다 번호와 결과가 따로 있다.
+ */
 export interface RoomEntry {
+  /** 학생이 입장할 때 쓰는 번호 */
   code: string;
   title: string;
+  /** 같은 문제로 연 방끼리 같은 값. 처음 만든 방의 번호다. */
+  setId: string;
+  /** 분반 이름. 비어 있으면 연 날짜와 시각으로 부른다. */
+  name: string;
   openedAt: number;
+  state: 'open' | 'left' | 'ended';
+  /** 문제 수. null이면 이 기능이 생기기 전에 만든 방이라 아직 세지 않았다. */
+  size: number | null;
+  /** 나가거나 끝낼 때 센 참여 인원. 아직 세지 않았으면 null */
+  joined: number | null;
 }
 
-/** 선생님이 만들어 둔 문제와 문제 그룹, 쓰던 방. 모두 최근 것부터 */
+/** 선생님이 만들어 둔 문제와 문제 그룹, 연 방. 모두 최근 것부터 */
 export interface Library {
   questions: LibraryQuestion[];
   groups: QuestionGroup[];
@@ -138,6 +168,19 @@ export interface StartOptions {
   once: boolean;
   /** 2이면 처음 답을 남겨 둔 채 다시 투표한다. */
   round?: Round;
+  /** 두 번째 투표에서 이미 받은 답을 지우고 새로 받는다. */
+  fresh?: boolean;
+}
+
+/** 방을 열지 않고 읽은 한 문제의 결과. 다시 투표했으면 마지막 투표의 답이다. */
+export interface QuestionResult {
+  question: SavedQuestion;
+  /** 방의 문제 목록에서 몇 번째인지(0부터) */
+  position: number;
+  values: AnswerValue[];
+  present: number;
+  /** 화면에서 숨긴 답 */
+  hidden: string[];
 }
 
 /** 한 문제에 모인 답 */
@@ -211,15 +254,29 @@ export interface QuizBackend {
   /** 쓰이지 않는 번호로 방을 만들어 문제를 순서대로 넣고, 그 번호를 돌려준다. */
   createRoom(title: string, questions: QuestionDraft[], settings: RoomSettings): Promise<string>;
   saveSettings(code: string, settings: RoomSettings): Promise<void>;
-  /** 입장을 마감하거나 다시 연다. 방을 끝내면 진행 중이던 문제도 내린다. */
-  setEntry(code: string, entry: Entry): Promise<void>;
-  /** 진행 중인 문제가 없고 끝낸 방이 아니면 입장한 학생을 세기 시작한다. */
+  /** 입장을 마감하거나 다시 허용한다. */
+  setEntry(code: string, entry: 'open' | 'locked'): Promise<void>;
+  /** 진행 중이던 문제를 내리고 새 학생을 막는다. 들어온 학생의 기록은 그대로 둔다. */
+  leaveRoom(code: string): Promise<void>;
+  /** 나간 방을 나가기 전의 입장 상태로 다시 연다. */
+  resumeRoom(code: string): Promise<void>;
+  /** 방을 끝내고 들어온 학생의 기록을 지운다. 결과는 남는다. 다시 열 수 없다. */
+  endRoom(code: string): Promise<void>;
+  /** 같은 문제로 방을 하나 더 열고 새 번호를 돌려준다. 이미 연 방들은 그대로다. */
+  openCopy(setId: string, name: string): Promise<string>;
+  /** 분반 이름을 바꾼다. */
+  renameCopy(code: string, name: string): Promise<void>;
+  /** 같은 문제로 연 방들의 제목을 한꺼번에 바꾼다. */
+  renameSet(setId: string, title: string): Promise<void>;
+  /** 방을 열지 않고 낸 문제의 결과를 읽는다. */
+  readResults(code: string): Promise<QuestionResult[]>;
+  /** 진행 중인 문제가 없고 열려 있는 방이면 입장한 학생을 세기 시작한다. */
   openLobby(code: string): Promise<void>;
-  /** 내가 만든 방이면 쓰던 방 목록에 올린다. */
+  /** 내가 만든 방이면 방 목록에 올린다. 이미 있으면 빠진 정보만 채운다. */
   rememberRoom(code: string): Promise<void>;
   /** 내가 만든 방이 아니면 missing으로 알린다. */
   watchOwnRoom(code: string, onChange: (state: RoomState) => void): Unsubscribe;
-  /** 요즘 입장한 학생 수. 예전 수업에 들어왔던 학생은 세지 않는다. */
+  /** 입장한 학생 수 */
   watchJoined(code: string, onChange: (count: number) => void, onError: () => void): Unsubscribe;
   watchAnswers(
     code: string,
@@ -248,6 +305,8 @@ export interface QuizBackend {
   addQuestions(code: string, drafts: QuestionDraft[]): Promise<void>;
   /** 문제를 고친다. 유형이나 보기가 바뀌면 받은 답이 맞지 않으므로 함께 지운다. */
   updateQuestion(code: string, question: SavedQuestion, draft: QuestionDraft): Promise<void>;
+  /** 여러 문제의 풀이 시간을 바꾼다. */
+  setSeconds(code: string, questionIds: string[], seconds: number | null): Promise<void>;
   /** 문제와 받은 답을 지운다. */
   deleteQuestion(code: string, questionId: string): Promise<void>;
   /** 두 문제의 순서를 맞바꾼다. */
@@ -277,6 +336,8 @@ export type RoomBackend = Pick<
   | 'hideWord'
   | 'showAllWords'
   | 'watchQuestions'
+  | 'saveSettings'
+  | 'setSeconds'
   | 'startQuestion'
   | 'reviewQuestion'
   | 'updateLive'

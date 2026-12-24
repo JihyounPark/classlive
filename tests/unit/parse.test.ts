@@ -10,7 +10,7 @@ test('올바른 방은 그대로 읽는다', () => {
   expect(read()).toEqual({
     code: '1234',
     title: '수업',
-    settings: { once: false, auto: false },
+    settings: { once: false, auto: false, reveal: true, stats: false, chart: 'bar' },
     entry: 'open',
     clearedAt: 0,
     lobby: false,
@@ -36,6 +36,10 @@ test('방 설정과 입장 상태는 아는 값만 받아들인다', () => {
     entry: 'locked',
   });
   expect(room({ settings: 3, entry: 'x' })).toMatchObject({ settings: { once: false, auto: false }, entry: 'open' });
+  expect(room({ settings: { reveal: false, stats: true, chart: 'pie' }, entry: 'left' })).toMatchObject({
+    settings: { reveal: false, stats: true, chart: 'pie' },
+    entry: 'left',
+  });
   expect(['1234', '123456', '12345', '1234567', 'abcdef', 'library-t'].filter(isRoomCode)).toEqual(['1234', '123456']);
 });
 

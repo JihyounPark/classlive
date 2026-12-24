@@ -16,7 +16,7 @@ async function start(browser: Browser) {
   await host.getByRole('link', { name: /^문제 내기/ }).click();
   await host.getByLabel('방 이름').fill('연결 시험');
   await host.getByRole('button', { name: '방 만들기' }).click();
-  await host.getByRole('link', { name: '문제 넣기' }).click();
+  await host.getByRole('link', { name: '새 문제 쓰기' }).click();
   const code = host.url().match(/\d{6}(?=\/edit)/)![0];
   await host.getByLabel('문제', { exact: true }).fill('들리나요?');
   await host.getByLabel('보기 1').fill('네');
@@ -53,7 +53,7 @@ test('끊긴 동안 마감되면 답이 저장되지 않았다고 알린다', as
   await pick(phone, '네');
   await phone.getByRole('button', { name: '제출하기' }).click();
   await host.getByRole('button', { name: '지금 마감' }).click();
-  await expect(host.getByText('마감', { exact: true })).toBeVisible();
+  await expect(host.getByText('모든 문제를 냈습니다')).toBeVisible();
   await phone.context().setOffline(false);
   await expect(phone.getByText('답변이 마감되었습니다')).toBeVisible({ timeout: 20_000 });
   await expect(phone.getByText('마감된 뒤에 도착해 저장되지 않았습니다.')).toBeVisible();

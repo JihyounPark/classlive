@@ -9,15 +9,12 @@ import { ImportDialog } from './ImportDialog';
 import { secondsText } from '../ui/time';
 import { optionSummary, TYPE_NAMES } from './question-types';
 import { QuestionForm } from './QuestionForm';
-import { readScreenStats } from './useScreenStats';
 import { useAction } from './useAction';
 
 type Deleting =
   | { kind: 'question'; question: SavedQuestion }
   /** 유형이나 보기를 바꿔 받은 답이 지워지는 수정 */
-  | { kind: 'edit'; question: SavedQuestion; draft: QuestionDraft }
-  | { kind: 'answers' }
-  | { kind: 'room' };
+  | { kind: 'edit'; question: SavedQuestion; draft: QuestionDraft };
 
 /** 문제를 미리 쓰고 순서를 정하고 정리하는 화면. 학생에게 보이지 않게 수업 전에 쓴다. */
 export function Editor({ room }: { room: Room }) {
@@ -30,14 +27,14 @@ export function Editor({ room }: { room: Room }) {
   const [notice, setNotice] = useState<{ at: 'list' | 'form'; text: string } | null>(null);
   const { busy, error, run } = useAction();
   const navigate = useNavigate();
-  // 끝낸 방에서 시작하면 학생에게 보이지 않는다.
-  const ended = room.entry === 'ended';
+  // 나간 방이나 끝난 방에서 시작하면 학생에게 보이지 않는다.
+  const closed = room.entry === 'left' || room.entry === 'ended';
   const target = questions?.find((question) => question.id === editing);
 
   const start = (question: SavedQuestion) =>
     void run(async () => {
       await backend.startQuestion(code, question, {
-        showResult: readScreenStats(),
+        showResult: room.settings.stats,
         once: room.settings.once,
       });
       navigate(`/host/${code}`);
@@ -83,17 +80,20 @@ export function Editor({ room }: { room: Room }) {
         <p className="min-w-0 text-xl font-bold">
           {room.title} · {code}번 방
         </p>
-        <Link to={`/host/${code}`} className={`${SECONDARY} flex shrink-0 items-center`}>
-          입장 화면
+        <Link
+          to={closed ? `/host/previous/${code}` : `/host/${code}`}
+          className={`${SECONDARY} flex shrink-0 items-center`}
+        >
+          {closed ? '이전 방' : '제어판'}
         </Link>
       </div>
 
       <div className="mt-4 grid grid-cols-1 items-start gap-x-8 lg:grid-cols-2">
       <section className="min-w-0">
       <h1 className="text-3xl font-bold">문제 목록</h1>
-      {ended && (
-        <p className="mt-2 text-lg font-semibold text-danger">
-          끝난 방입니다. 문제를 내려면 입장 화면에서 방을 다시 열어 주세요.
+      {closed && (
+        <p className="mt-2 text-lg text-ink-soft">
+          열려 있지 않은 방입니다. 여기서 문제를 고칠 수는 있지만, 문제를 내려면 이전 방에서 방을 열어 주세요.
         </p>
       )}
       <div className="mt-4 flex flex-wrap gap-2">
@@ -155,7 +155,7 @@ export function Editor({ room }: { room: Room }) {
                 <p className="mt-1 text-base text-ink-soft">{optionSummary(question)}</p>
               )}
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className={SMALL} disabled={busy || ended} onClick={() => start(question)}>
+                <button type="button" className={SMALL} disabled={busy || closed} onClick={() => start(question)}>
                   {question.asked ? '다시 시작' : '시작'}
                 </button>
                 <button
@@ -198,29 +198,10 @@ export function Editor({ room }: { room: Room }) {
           question={target}
           onSave={save}
           onCancel={target && (() => finish(''))}
-          onStart={ended ? undefined : async (draft) => start(await backend.addQuestion(code, draft))}
+          onStart={closed ? undefined : async (draft) => start(await backend.addQuestion(code, draft))}
         />
       </div>
       </div>
-
-      <section className="mt-10 border-t border-line pt-6">
-        <h2 className="text-2xl font-bold">정리</h2>
-        <p className="mt-2 text-lg text-ink-soft">
-          학생의 답은 여기서 지우기 전까지 보관됩니다. 수업이 끝나면 지워 주세요.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <button type="button" className={SECONDARY} onClick={() => setDeleting({ kind: 'answers' })}>
-            답 전체 삭제
-          </button>
-          <button
-            type="button"
-            className={`${SECONDARY} text-danger`}
-            onClick={() => setDeleting({ kind: 'room' })}
-          >
-            방 삭제
-          </button>
-        </div>
-      </section>
 
       {deleting?.kind === 'question' && (
         <ConfirmDelete
@@ -257,34 +238,6 @@ export function Editor({ room }: { room: Room }) {
             setNotice({ at: 'list', text: `문제 ${drafts.length}개를 가져왔습니다.` });
           }}
           onClose={() => setImporting(false)}
-        />
-      )}
-      {deleting?.kind === 'answers' && (
-        <ConfirmDelete
-          title="답을 모두 지울까요?"
-          confirm="답 지우기"
-          count={() => backend.countAnswers(code)}
-          describe={(answers) => `이 방의 답 ${answers}개가 지워집니다. 문제는 그대로 남습니다.`}
-          onConfirm={async () => {
-            await backend.clearAnswers(code);
-            setNotice({ at: 'form', text: '답을 모두 지웠습니다.' });
-          }}
-          onClose={() => setDeleting(null)}
-        />
-      )}
-      {deleting?.kind === 'room' && (
-        <ConfirmDelete
-          title={`${code}번 방을 지울까요?`}
-          confirm="방 지우기"
-          count={() => backend.countAnswers(code)}
-          describe={(answers) =>
-            `"${room.title}" 방과 문제 ${questions?.length ?? 0}개, 받은 답 ${answers}개가 모두 지워집니다.`
-          }
-          onConfirm={async () => {
-            await backend.deleteRoom(code);
-            navigate('/host/rooms');
-          }}
-          onClose={() => setDeleting(null)}
         />
       )}
     </main>

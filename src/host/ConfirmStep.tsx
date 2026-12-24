@@ -1,0 +1,75 @@
+import { DANGER, PRIMARY, SECONDARY } from './buttons';
+import { Dialog } from './Dialog';
+import { useAction } from './useAction';
+
+/** 되돌리기 어려운 진행을 하기 전에 무엇이 달라지는지 알리고 묻는다. */
+export function ConfirmStep({
+  title,
+  text,
+  cancel = '취소',
+  confirm,
+  danger = false,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  text: string;
+  cancel?: string;
+  confirm: string;
+  danger?: boolean;
+  onConfirm: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const { busy, error, run } = useAction();
+  return (
+    <Dialog label={title} onClose={() => !busy && onClose()} className="max-w-lg">
+      <h2 className="text-2xl font-bold">{title}</h2>
+      <p className="mt-3 text-lg">{text}</p>
+      <p role="alert" className="mt-2 text-lg font-semibold text-danger empty:hidden">
+        {error}
+      </p>
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
+        <button type="button" className={SECONDARY} disabled={busy} onClick={onClose}>
+          {cancel}
+        </button>
+        <button
+          type="button"
+          className={danger ? DANGER : PRIMARY}
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              await onConfirm();
+              onClose();
+            })
+          }
+        >
+          {confirm}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+type Step = { onConfirm: () => Promise<void>; onClose: () => void };
+
+/** 투표 중에 나갈 때 */
+export const ConfirmStop = (step: Step) => (
+  <ConfirmStep
+    {...step}
+    danger
+    title="퀴즈가 진행 중입니다"
+    text="지금 나가면 진행 중인 투표가 중지되고, 학생은 더 답하거나 새로 들어올 수 없습니다. 받은 답과 들어온 학생은 그대로 남아, 이전 방에서 이어서 다시 열 수 있습니다."
+    cancel="계속 진행하기"
+    confirm="투표 종료하고 나가기"
+  />
+);
+
+export const ConfirmEnd = (step: Step) => (
+  <ConfirmStep
+    {...step}
+    danger
+    title="이 방을 끝낼까요?"
+    text="들어왔던 학생 기록을 지워 이 방은 이어서 다시 열 수 없습니다. 결과는 남고, 같은 문제로 새 방은 언제든 열 수 있습니다."
+    confirm="방 끝내기"
+  />
+);

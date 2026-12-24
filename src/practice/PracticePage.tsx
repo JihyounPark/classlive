@@ -1,12 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { useNavigate } from 'react-router';
 import type { Room, SavedQuestion } from '../data';
 import { RoomBackendContext, useQuestions } from '../data/hooks';
-import { PRIMARY, SECONDARY } from '../host/buttons';
-import { GroupResults } from '../host/GroupResults';
-import { ScreenSetup } from '../host/ScreenSetup';
-import { Stage } from '../host/Stage';
-import { readScreenStats } from '../host/useScreenStats';
+import { Panel } from '../host/Panel';
 import { Message } from '../ui/Message';
 import { shortAnswers } from './answers';
 import { castPractice } from './mirror';
@@ -60,97 +56,31 @@ function Running({
   onRestart: () => void;
 }) {
   const [room, setRoom] = useState<Room | null>(null);
-  const [joined, setJoined] = useState(0);
-  const [results, setResults] = useState(false);
   const { questions } = useQuestions(code);
+  const navigate = useNavigate();
   useEffect(
     () => simulation.watchOwnRoom(code, (state) => state.status === 'ready' && setRoom(state.room)),
     [simulation, code],
   );
-  useEffect(() => simulation.watchJoined(code, setJoined, () => {}), [simulation]);
   if (!room || !questions) return null;
 
-  const { live } = room;
-  const index = questions.findIndex((question) => !question.asked);
-  const next = questions[index];
-  const current = questions.find((question) => question.id === live?.questionId);
+  const current = questions.find((question) => question.id === room.live?.baseId);
   const generic = current?.type === 'short' && !shortAnswers(current).fits;
-
-  const leave = (
-    <Link
-      to={`/host/${code}`}
-      className="font-bold text-accent-deep underline underline-offset-4"
-    >
-      연습 끝내기
-    </Link>
-  );
-
-  if (results && (!live || live.review)) {
-    return (
-      <GroupResults room={room} live={live} practice={leave} onLeave={() => setResults(false)} />
-    );
-  }
-  if (live) {
-    return (
-      <Stage
-        key={live.questionId}
-        room={room}
-        live={live}
-        practice
-        onComplete={() => setResults(true)}
-        note={
-          <div className="flex flex-wrap gap-x-4 text-base leading-7 sm:block">
-            <p className="font-bold">연습 중 · 가상 학생 {joined}명</p>
-            <p>
-              {generic && <span className="mr-3 text-ink-soft">예상 답이 없어 일반적인 답이 나옵니다</span>}
-              {leave}
-            </p>
-          </div>
-        }
-      />
-    );
-  }
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-5 px-6 text-center">
-      <h1 className="text-3xl font-bold">
-        {next ? (index === 0 ? '아직 투표 전입니다' : '다음 문제를 연습할 차례입니다') : '모든 문제를 연습했습니다'}
-      </h1>
-      <p className="text-2xl font-semibold text-ink-soft tabular-nums">
-        가상 학생 {STUDENTS}명 중 <span data-testid="joined">{joined}</span>명 입장
-      </p>
-      {next && (
-        <p className="max-w-xl text-xl font-semibold">
-          아래 버튼을 누르면 학생들이 투표하고, 이 화면에 실시간 통계가 나타납니다.
-        </p>
-      )}
-      <div className="flex flex-wrap justify-center gap-3">
-        {next && (
-          <button
-            type="button"
-            className={PRIMARY}
-            onClick={() =>
-              void simulation.startQuestion(code, next, {
-                showResult: readScreenStats(),
-                once: room.settings.once,
-              })}
-          >
-            {index + 1}번 문제 시작
-          </button>
-        )}
-        {questions.some((question) => question.asked) && (
-          <button type="button" className={SECONDARY} onClick={() => setResults(true)}>
-            결과 모아 보기
-          </button>
-        )}
-        {index !== 0 && (
-          <button type="button" className={next ? SECONDARY : PRIMARY} onClick={onRestart}>
-            처음부터 다시
-          </button>
-        )}
-      </div>
-      <ScreenSetup room={room} />
-      <p className="text-base text-ink-soft">연습한 내용은 실제 방에 저장되지 않습니다.</p>
-      <p className="flex min-h-12 items-center text-lg">{leave}</p>
-    </main>
+    <Panel
+      room={room}
+      practice={{
+        note: (
+          <p>
+            <strong>연습 중 · 가상 학생 {STUDENTS}명</strong>{' '}
+            <span className="text-ink-soft">
+              {generic ? '예상 답이 없어 일반적인 답이 나옵니다' : '실제 방에는 저장되지 않습니다'}
+            </span>
+          </p>
+        ),
+        onRestart,
+        onExit: () => navigate(`/host/${code}`),
+      }}
+    />
   );
 }

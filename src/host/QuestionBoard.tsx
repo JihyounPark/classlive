@@ -1,12 +1,10 @@
-import type { AnswerValue, LiveQuestion } from '../data';
+import type { AnswerValue, ChoiceView, LiveQuestion } from '../data';
 import { ChoiceResult } from './ChoiceResult';
 import { ChoiceCompare, ScaleCompare, ShortCompare } from './CompareResult';
 import { PieResult } from './PieResult';
 import { ScaleResult } from './ScaleResult';
 import { ShortResult } from './ShortResult';
 import { tallyChoices } from './tally';
-import { useChoiceView } from './useChoiceView';
-import { ViewSwitch } from './ViewSwitch';
 
 export const CHOICE_VIEWS = [
   { value: 'bar', label: '막대' },
@@ -28,6 +26,7 @@ export function QuestionBoard({
   first,
   showResult,
   readOnly,
+  view,
 }: {
   code: string;
   live: LiveQuestion;
@@ -35,9 +34,11 @@ export function QuestionBoard({
   /** 다시 투표한 문제에서 처음 낸 답. 처음 투표뿐이면 null */
   first: AnswerValue[] | null;
   showResult: boolean;
+  /** 강의실 화면. 버튼 없이 보기만 한다. */
   readOnly: boolean;
+  /** 객관식 차트 모양 */
+  view: ChoiceView;
 }) {
-  const [view, setView] = useChoiceView();
   const onlyFirst = first !== null && live.shown === 'first';
   const compared = showResult && first !== null && live.shown === 'both' ? first : null;
   const shownValues = onlyFirst ? first : values;
@@ -80,22 +81,25 @@ export function QuestionBoard({
   }
 
   return (
-    <section className="flex flex-1 flex-col px-[clamp(1.25rem,4vw,4rem)] py-4 sm:py-[clamp(1.5rem,4vh,3rem)]">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 sm:mb-8 sm:gap-x-8">
-        <h1 className="min-w-0 flex-1 basis-52 text-2xl leading-tight sm:basis-80 sm:text-[clamp(2.5rem,4vw,4.5rem)] font-bold text-balance">
-          {live.text}
-          {first && (
-            <span className="ml-4 inline-block rounded-lg bg-accent-wash px-3 py-1 align-middle text-lg text-accent-deep sm:text-2xl">
-              {live.open || !showResult ? '두 번째 투표' : { first: '처음 결과', second: '다시 투표한 결과', both: '처음과 다시' }[live.shown]}
-            </span>
-          )}
-        </h1>
-        {/* 두 결과를 한 그래프에 견줄 때는 막대만 쓴다. */}
-        {showResult && live.type === 'choice' && !compared && (
-          <ViewSwitch label="차트 모양" options={CHOICE_VIEWS} value={view} onChange={setView} />
-        )}
+    // 글자 크기는 창이 아니라 이 칸의 폭을 따른다. 교수 화면의 한 칸에서도 같은 부품을 쓴다.
+    <section className="@container flex min-w-0 flex-1 flex-col">
+      <div
+        className={`flex flex-1 flex-col ${
+          readOnly ? 'px-[clamp(1.25rem,4cqw,4rem)] py-4 @2xl:py-[clamp(1.5rem,4vh,3rem)]' : 'py-2'
+        }`}
+      >
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 @2xl:mb-8 @2xl:gap-x-8">
+          <h1 className="min-w-0 flex-1 basis-52 text-2xl leading-tight @2xl:basis-80 @2xl:text-[clamp(2.5rem,4cqw,4.5rem)] font-bold text-balance">
+            {live.text}
+            {first && (
+              <span className="ml-4 inline-block rounded-lg bg-accent-wash px-3 py-1 align-middle text-lg text-accent-deep @2xl:text-2xl">
+                {live.open || !showResult ? '두 번째 투표' : { first: '처음 결과', second: '다시 투표한 결과', both: '처음과 다시' }[live.shown]}
+              </span>
+            )}
+          </h1>
+        </div>
+        {result()}
       </div>
-      {result()}
     </section>
   );
 }

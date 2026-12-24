@@ -18,11 +18,15 @@ export function App() {
           <Route path="/host" element={<HostPage view="home" />} />
           <Route path="/host/questions" element={<HostPage view="questions" />} />
           <Route path="/host/rooms" element={<HostPage view="rooms" />} />
+          <Route path="/host/previous" element={<HostPage view="previous" />} />
+          <Route path="/host/previous/:code" element={<HostPage view="previous" />} />
+          <Route path="/host/previous/:code/results" element={<HostPage view="results" />} />
           <Route path="/host/:code" element={<HostPage view="room" />} />
-          <Route path="/host/:code/results" element={<HostPage view="results" />} />
           <Route path="/host/:code/edit" element={<HostPage view="edit" />} />
           <Route path="/host/:code/screen" element={<HostPage view="screen" />} />
           <Route path="/host/:code/practice" element={<HostPage view="practice" />} />
+          {/* 예전에 결과를 모아 보던 주소 */}
+          <Route path="/host/:code/results" element={<Navigate to=".." relative="path" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

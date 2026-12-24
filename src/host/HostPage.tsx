@@ -6,10 +6,12 @@ import { Message } from '../ui/Message';
 import { HostHome } from './HostHome';
 import { HostRoom } from './HostRoom';
 import { LibraryPage } from './LibraryPage';
+import { PreviousPage } from './PreviousPage';
+import { ResultsPage } from './ResultsPage';
 import { RoomsPage } from './RoomsPage';
 import { SignIn } from './SignIn';
 
-type View = 'home' | 'questions' | 'rooms' | 'room' | 'results' | 'edit' | 'practice' | 'screen';
+type View = 'home' | 'questions' | 'rooms' | 'previous' | 'results' | 'room' | 'edit' | 'practice' | 'screen';
 
 export default function HostPage({ view }: { view: View }) {
   const { code = '' } = useParams();
@@ -17,13 +19,15 @@ export default function HostPage({ view }: { view: View }) {
 
   if (teacher.status === 'loading') return <Message title="불러오는 중" />;
   if (teacher.status === 'signedOut') return <SignIn />;
-  if (view === 'home' || view === 'questions' || view === 'rooms') {
+  if (view === 'home' || view === 'questions' || view === 'rooms' || view === 'previous' || view === 'results') {
     return (
       <>
         <ConnectionNotice />
         {view === 'home' && <HostHome />}
         {view === 'questions' && <LibraryPage />}
         {view === 'rooms' && <RoomsPage />}
+        {view === 'previous' && <PreviousPage code={code || null} />}
+        {view === 'results' && <ResultsPage key={code} code={code} />}
       </>
     );
   }

@@ -28,7 +28,16 @@ export function HostHome() {
         </Link>
         <Link to="/host/rooms" className={`${CARD} bg-accent text-white hover:bg-accent-deep`}>
           <span className="text-3xl font-bold">문제 내기</span>
-          <span className="mt-2 text-lg">준비한 문제를 골라 방을 만들거나, 쓰던 방을 엽니다.</span>
+          <span className="mt-2 text-lg">준비한 문제를 골라 방을 만듭니다.</span>
+        </Link>
+        <Link
+          to="/host/previous"
+          className={`${CARD} min-h-28! border-2 border-line bg-surface hover:bg-accent-wash sm:col-span-2 sm:min-h-32!`}
+        >
+          <span className="text-2xl font-bold">이전 방</span>
+          <span className="mt-1 text-lg text-ink-soft">
+            만든 방을 분반마다 새로 열고, 나간 방을 이어서 열고, 결과를 봅니다.
+          </span>
         </Link>
       </nav>
     </main>
