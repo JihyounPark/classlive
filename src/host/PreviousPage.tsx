@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { backend, isRoomCode, type RoomEntry } from '../data';
-import { useLibrary } from '../data/hooks';
-import { CARD, DANGER_LINE, FIELD, LINK, PRIMARY, SECONDARY } from './buttons';
+import { backend, isRoomCode, SameTitleError, type RoomEntry } from '../data';
+import { useLibrary, useQuestions } from '../data/hooks';
+import { CARD, DANGER_LINE, FIELD, LINK, PRIMARY, SECONDARY, SMALL } from './buttons';
 import { ConfirmDelete } from './ConfirmDelete';
 import { ConfirmEnd } from './ConfirmStep';
 import { Dialog } from './Dialog';
 import { HostHeader } from './HostHeader';
 import { forgetLastRoom, readLastRoom } from './last-room';
 import { MoreMenu } from './MoreMenu';
-import { findSet, groupRooms, openedText, roomName, type RoomSet } from './room-sets';
+import { PreviewDialog } from './PreviewDialog';
+import { findSet, groupRooms, openedText, roomName, SAME_TITLE, type RoomSet } from './room-sets';
 import { Chip } from './Step';
 import { useAction } from './useAction';
 
@@ -21,23 +22,25 @@ const STATES = {
   ended: { tone: 'plain', label: '끝난 방' },
 } as const;
 
-/** 이전 방: 한 번 만든 방을 본으로 삼아 분반마다 새로 열고, 나간 방을 잇거나 끝내고, 결과를 본다. */
+/** 이전 방: 기본틀로 분반마다 방을 새로 열고, 나간 방을 잇거나 끝내고, 결과를 본다. */
 export function PreviousPage({ code }: { code: string | null }) {
   const { library, failed } = useLibrary();
   const sets = library ? groupRooms(library.rooms) : [];
   const chosen = findSet(sets, code);
   // PC에서는 고르지 않아도 가장 최근 것을 오른쪽에 보인다.
   const shown = chosen ?? sets[0];
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const deleting = sets.find(({ id }) => id === deletingId);
 
   useEffect(() => {
     const last = readLastRoom();
     if (last) backend.rememberRoom(last).then(forgetLastRoom, () => {});
   }, []);
-  // 이 화면이 생기기 전에 만든 방의 상태와 문제 수를 한 번 채운다.
+  // 예전에 만든 방에 빠져 있는 상태, 문제 수, 모두 마쳤는지를 한 번 채운다.
   const filled = useRef(new Set<string>());
   useEffect(() => {
-    for (const { code: old, size } of library?.rooms ?? []) {
-      if (size !== null || filled.current.has(old)) continue;
+    for (const { code: old, size, state, finished } of library?.rooms ?? []) {
+      if ((size !== null && (state !== 'left' || finished !== null)) || filled.current.has(old)) continue;
       filled.current.add(old);
       backend.rememberRoom(old).catch(() => {});
     }
@@ -54,24 +57,32 @@ export function PreviousPage({ code }: { code: string | null }) {
           </p>
         )}
         <section className={`${CARD} ${chosen ? 'max-lg:hidden' : ''}`}>
-          <h2 className="text-xl font-bold">만든 방 {library && `${sets.length}개`}</h2>
+          <h2 className="text-xl font-bold">기본틀 {library && `${sets.length}개`}</h2>
           {!library && !failed && <p className="mt-2 text-lg text-ink-soft">불러오는 중</p>}
           {library && sets.length === 0 && (
-            <p className="mt-2 text-lg text-ink-soft">“문제 내기”에서 방을 만들면 여기에 나타납니다.</p>
+            <p className="mt-2 text-lg text-ink-soft">“문제 내기”에서 방을 만들면 그 문제가 기본틀로 여기에 남습니다.</p>
           )}
-          <ul aria-label="만든 방" className="mt-3 grid grid-cols-1 gap-2.5">
+          <ul aria-label="기본틀" className="mt-3 grid grid-cols-1 gap-2.5">
             {sets.map((set) => (
-              <li key={set.id}>
+              <li key={set.id} className="flex items-center gap-2">
                 <Link
                   to={`/host/previous/${set.id}`}
                   aria-current={set === shown ? 'true' : undefined}
-                  className="block rounded-xl border-2 border-line px-4 py-2.5 hover:bg-accent-wash lg:aria-[current]:border-accent lg:aria-[current]:bg-accent-wash"
+                  className="min-w-0 flex-1 rounded-xl border-2 border-line px-4 py-2.5 hover:bg-accent-wash lg:aria-[current]:border-accent lg:aria-[current]:bg-accent-wash"
                 >
                   <span className="block text-lg leading-snug font-bold">{set.title}</span>
                   <span className="block text-base text-ink-soft">
                     {set.size !== null && `문제 ${set.size}개 · `}연 방 {set.rooms.length}개
                   </span>
                 </Link>
+                <button
+                  type="button"
+                  aria-label={`${set.title} 기본틀 삭제`}
+                  className={`${SMALL} shrink-0 text-danger`}
+                  onClick={() => setDeletingId(set.id)}
+                >
+                  삭제
+                </button>
               </li>
             ))}
           </ul>
@@ -79,6 +90,7 @@ export function PreviousPage({ code }: { code: string | null }) {
         </section>
         {shown && <SetDetail key={shown.id} set={shown} className={chosen ? '' : 'max-lg:hidden'} />}
       </main>
+      {deleting && <DeleteSet set={deleting} onClose={() => setDeletingId(null)} />}
     </div>
   );
 }
@@ -113,8 +125,54 @@ function OpenByCode() {
   );
 }
 
+/** 기본틀과, 그 기본틀로 연 방을 모두 지운다. */
+function DeleteSet({ set, onClose }: { set: RoomSet; onClose: () => void }) {
+  const navigate = useNavigate();
+  const codes = set.rooms.map(({ code }) => code);
+  const open = set.rooms.filter(({ state }) => state === 'open').length;
+  return (
+    <ConfirmDelete
+      title={`"${set.title}" 기본틀을 지울까요?`}
+      confirm="기본틀 지우기"
+      count={async () =>
+        (await Promise.all(codes.map((code) => backend.countAnswers(code)))).reduce((sum, n) => sum + n, 0)
+      }
+      describe={(answers) =>
+        `이 기본틀로 연 방 ${codes.length}개와 받은 답 ${answers}개, 결과가 모두 지워집니다.${
+          open ? ` 열려 있는 방 ${open}개도 닫힙니다.` : ''
+        } “문제 만들기”에 있는 문제는 그대로 남습니다.`
+      }
+      onConfirm={async () => {
+        for (const code of codes) await backend.deleteRoom(code);
+        navigate('/host/previous');
+      }}
+      onClose={onClose}
+    />
+  );
+}
+
+/** 기본틀의 문제를 정답까지 보기만 한다. */
+function SetPreview({ code, onClose }: { code: string; onClose: () => void }) {
+  const { questions, failed } = useQuestions(code);
+  if (questions?.length) return <PreviewDialog questions={questions} onClose={onClose} />;
+  return (
+    <Dialog label="문제 미리보기" onClose={onClose}>
+      <p role={failed ? 'alert' : undefined} className="text-lg">
+        {failed
+          ? '문제를 읽지 못했습니다. 창을 닫고 다시 눌러 주세요.'
+          : questions
+            ? '이 기본틀에는 문제가 없습니다.'
+            : '불러오는 중'}
+      </p>
+      <button type="button" className={`${SECONDARY} mt-6`} onClick={onClose}>
+        닫기
+      </button>
+    </Dialog>
+  );
+}
+
 type Asking =
-  | { kind: 'copy' | 'rename-set' | 'delete-set' }
+  | { kind: 'copy' | 'preview' | 'rename-set' | 'delete-set' }
   | { kind: 'rename' | 'end' | 'clear' | 'delete'; room: RoomEntry };
 
 function SetDetail({ set, className }: { set: RoomSet; className: string }) {
@@ -145,12 +203,13 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
         />
       );
     }
+    if (asking.kind === 'preview') return <SetPreview code={original.code} onClose={close} />;
     if (asking.kind === 'rename-set') {
       return (
         <NameDialog
           title="이름 바꾸기"
-          text="이 방으로 연 모든 방의 제목이 함께 바뀝니다. 학생 화면에도 보이는 이름입니다."
-          label="방 제목"
+          text="이 기본틀로 연 모든 방의 제목이 함께 바뀝니다. 학생 화면에도 보이는 이름입니다."
+          label="기본틀 이름"
           value={set.title}
           required
           confirm="바꾸기"
@@ -159,24 +218,7 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
         />
       );
     }
-    if (asking.kind === 'delete-set') {
-      const codes = set.rooms.map(({ code }) => code);
-      return (
-        <ConfirmDelete
-          title={`"${set.title}" 방을 모두 지울까요?`}
-          confirm="모두 지우기"
-          count={async () =>
-            (await Promise.all(codes.map((code) => backend.countAnswers(code)))).reduce((sum, n) => sum + n, 0)
-          }
-          describe={(answers) => `이 방으로 연 방 ${codes.length}개와 문제, 받은 답 ${answers}개가 모두 지워집니다.`}
-          onConfirm={async () => {
-            for (const code of codes) await backend.deleteRoom(code);
-            navigate('/host/previous');
-          }}
-          onClose={close}
-        />
-      );
-    }
+    if (asking.kind === 'delete-set') return <DeleteSet set={set} onClose={close} />;
     if (!('room' in asking)) return null;
     const { room } = asking;
     const { code } = room;
@@ -217,7 +259,11 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
         title={`${roomName(room)} 방을 지울까요?`}
         confirm="방 지우기"
         count={() => backend.countAnswers(code)}
-        describe={(answers) => `이 방의 문제와 받은 답 ${answers}개가 모두 지워집니다. 다른 방은 그대로 남습니다.`}
+        describe={(answers) => `이 방의 문제와 받은 답 ${answers}개가 모두 지워집니다. ${
+            set.rooms.length === 1
+              ? '이 기본틀로 연 마지막 방이라 기본틀도 함께 지워집니다.'
+              : '다른 방은 그대로 남습니다.'
+          }`}
         onConfirm={async () => {
           await backend.deleteRoom(code);
           if (set.rooms.length === 1) navigate('/host/previous');
@@ -230,16 +276,16 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
   return (
     <section aria-label={set.title} className={`${CARD} lg:p-6 ${className}`}>
       <Link to="/host/previous" className={`${LINK} inline-flex items-center lg:hidden`}>
-        ← 이전 방
+        ← 목록으로
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-60">
           <h2 className="text-2xl leading-snug font-bold">{set.title}</h2>
           <p className="flex items-center gap-3 text-lg text-ink-soft">
             {set.size !== null && `문제 ${set.size}개`}
-            <Link to={`/host/${original.code}/edit`} className={`${LINK} inline-flex min-h-10! items-center`}>
+            <button type="button" className={`${LINK} min-h-10!`} onClick={() => ask({ kind: 'preview' })}>
               문제 보기
-            </Link>
+            </button>
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -249,18 +295,18 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
           <button type="button" className={`${PRIMARY} ${COMPACT}`} onClick={() => ask({ kind: 'copy' })}>
             새로 열기
           </button>
-          <MoreMenu label="이 방의 다른 메뉴">
+          <MoreMenu label="이 기본틀의 다른 메뉴">
             <button type="button" onClick={() => ask({ kind: 'rename-set' })}>
               이름 바꾸기
             </button>
             <button type="button" className="text-danger" onClick={() => ask({ kind: 'delete-set' })}>
-              모두 삭제
+              기본틀 삭제
             </button>
           </MoreMenu>
         </div>
       </div>
       <p className="mt-4 text-lg">
-        <strong>이 방으로 연 방 {set.rooms.length}개</strong>{' '}
+        <strong>이 기본틀로 연 방 {set.rooms.length}개</strong>{' '}
         <span className="text-base text-ink-soft">같은 문제로 분반마다 하나씩 열 수 있습니다.</span>
       </p>
       {notice && (
@@ -271,7 +317,7 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
       <p role="alert" className="mt-2 text-lg font-semibold text-danger empty:hidden">
         {error}
       </p>
-      <ul aria-label="이 방으로 연 방" className="mt-3 divide-y divide-line border-t border-line max-lg:grid max-lg:gap-3 max-lg:divide-y-0 max-lg:border-0">
+      <ul aria-label="이 기본틀로 연 방" className="mt-3 divide-y divide-line border-t border-line max-lg:grid max-lg:gap-3 max-lg:divide-y-0 max-lg:border-0">
         {set.rooms.map((room) => {
           const { tone, label } = STATES[room.state];
           return (
@@ -288,7 +334,7 @@ function SetDetail({ set, className }: { set: RoomSet; className: string }) {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 max-lg:w-full">
-                {room.state === 'left' && (
+                {room.state === 'left' && room.finished === false && (
                   <button
                     type="button"
                     className={`${PRIMARY} ${COMPACT}`}
@@ -385,7 +431,9 @@ function NameDialog({
           void run(async () => {
             await onSave(name.trim());
             onClose();
-          });
+          }, (reason) =>
+            reason instanceof SameTitleError ? SAME_TITLE : '저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.',
+          );
         }}
       >
         <h2 className="text-2xl font-bold">{title}</h2>

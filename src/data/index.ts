@@ -5,3 +5,4 @@ export const backend: QuizBackend = createFirebaseBackend();
 export * from './types';
 export * from './clock';
 export * from './settings';
+export * from './titles';

@@ -1,8 +1,10 @@
 import type { AnswerValue, ChoiceView, SavedQuestion } from '../data';
 import { CorrectBadge } from '../ui/CorrectBadge';
 import { color, Pie } from './PieResult';
-import { tallyChoices, tallyScale } from './tally';
+import { CHOICE_VIEWS } from './QuestionBoard';
+import { tallyChoices, tallyScale, type TallyRow } from './tally';
 import { tallyWords } from './words';
+import { ViewSwitch } from './ViewSwitch';
 
 const WORDS = 8;
 
@@ -18,6 +20,7 @@ export function ResultCard({
   problem = null,
   disabled = false,
   onPick,
+  onView,
 }: {
   question: SavedQuestion;
   number: number;
@@ -26,13 +29,15 @@ export function ResultCard({
   count?: number;
   /** 화면에서 숨긴 답. null이면 아직 읽는 중 */
   hidden: string[] | null;
-  /** 객관식 차트 모양 */
+  /** 객관식과 척도의 차트 모양 */
   view: ChoiceView;
   /** 강의실 화면에 떠 있다. */
   shown?: boolean;
   problem?: string | null;
   disabled?: boolean;
   onPick?: () => void;
+  /** 있으면 이 문제의 차트 모양을 고르는 버튼을 보인다. */
+  onView?: (view: ChoiceView) => void;
 }) {
   function result() {
     if (problem) {
@@ -45,7 +50,7 @@ export function ResultCard({
     if (question.type === 'choice') {
       return <Choices options={question.options} values={values} correct={question.answer} view={view} />;
     }
-    if (question.type === 'scale') return <Scale values={values} />;
+    if (question.type === 'scale') return <Scale values={values} view={view} />;
     return <Words values={values} hidden={hidden} />;
   }
 
@@ -61,6 +66,9 @@ export function ResultCard({
           응답 {count}명{question.revoted && ' · 다시 투표함'}
         </span>
         {shown && <span className="text-accent-deep">강의실에 표시 중</span>}
+        {onView && question.type !== 'short' && (
+          <ViewSwitch compact label={`${number}번 차트 모양`} options={CHOICE_VIEWS} value={view} onChange={onView} />
+        )}
       </div>
       <h3 className="text-lg leading-snug font-bold">
         {onPick ? (
@@ -83,6 +91,29 @@ export function ResultCard({
   );
 }
 
+/** 원그래프와, 조각마다 이름과 수를 적은 목록 */
+export function PieList({ rows, correct }: { rows: TallyRow[]; correct: number | null }) {
+  return (
+    <div className="flex flex-wrap items-center gap-4">
+      <Pie rows={rows} className="mx-auto w-28 sm:w-32" />
+      <ol className="grid min-w-0 flex-1 basis-32 gap-1.5">
+        {rows.map((row, index) => (
+          <li key={index} className="flex items-start gap-2 text-base leading-tight font-semibold">
+            <span aria-hidden className="mt-0.5 size-4 shrink-0 rounded" style={{ background: color(index) }} />
+            <span className="line-clamp-2 min-w-0 flex-1">
+              {row.label}
+              {index === correct && <CorrectBadge />}
+            </span>
+            <span className="shrink-0 text-right whitespace-nowrap tabular-nums">
+              <strong>{row.count}명</strong> <span className="text-ink-soft">{row.percent}%</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 function Choices({
   options,
   values,
@@ -97,23 +128,7 @@ function Choices({
   const rows = tallyChoices(options, values);
   if (view === 'pie') {
     return (
-      <div className="flex flex-wrap items-center gap-4">
-        <Pie rows={rows} className="mx-auto w-28 sm:w-32" />
-        <ol className="grid min-w-0 flex-1 basis-32 gap-1.5">
-          {rows.map((row, index) => (
-            <li key={index} className="flex items-start gap-2 text-base leading-tight font-semibold">
-              <span aria-hidden className="mt-0.5 size-4 shrink-0 rounded" style={{ background: color(index) }} />
-              <span className="line-clamp-2 min-w-0 flex-1">
-                {index + 1}. {row.label}
-                {index === correct && <CorrectBadge />}
-              </span>
-              <span className="shrink-0 text-right whitespace-nowrap tabular-nums">
-                <strong>{row.count}명</strong> <span className="text-ink-soft">{row.percent}%</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      </div>
+      <PieList rows={rows.map((row, index) => ({ ...row, label: `${index + 1}. ${row.label}` }))} correct={correct} />
     );
   }
   return (
@@ -139,7 +154,7 @@ function Choices({
   );
 }
 
-function Scale({ values }: { values: AnswerValue[] }) {
+function Scale({ values, view }: { values: AnswerValue[]; view: ChoiceView }) {
   const { rows, average } = tallyScale(values);
   const most = Math.max(1, ...rows.map((row) => row.count));
   return (
@@ -148,17 +163,23 @@ function Scale({ values }: { values: AnswerValue[] }) {
         평균{' '}
         <strong className="text-2xl tabular-nums">{average === null ? '-' : average.toFixed(1)}</strong>점
       </p>
-      <ol className="mt-2 grid grid-cols-5 gap-2 text-center text-base tabular-nums">
-        {rows.map((row, index) => (
-          <li key={index} className="min-w-0">
-            <p className="font-bold whitespace-nowrap">{row.count}명</p>
-            <div className="flex h-16 items-end border-b-2 border-line">
-              <div className="w-full rounded-t-[4px] bg-bar" style={{ height: `${(row.count / most) * 100}%` }} />
-            </div>
-            <p className="text-ink-soft">{index + 1}</p>
-          </li>
-        ))}
-      </ol>
+      {view === 'pie' ? (
+        <div className="mt-2">
+          <PieList rows={rows.map((row) => ({ ...row, label: `${row.label}점` }))} correct={null} />
+        </div>
+      ) : (
+        <ol className="mt-2 grid grid-cols-5 gap-2 text-center text-base tabular-nums">
+          {rows.map((row, index) => (
+            <li key={index} className="min-w-0">
+              <p className="font-bold whitespace-nowrap">{row.count}명</p>
+              <div className="flex h-16 items-end border-b-2 border-line">
+                <div className="w-full rounded-t-[4px] bg-bar" style={{ height: `${(row.count / most) * 100}%` }} />
+              </div>
+              <p className="text-ink-soft">{index + 1}</p>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }

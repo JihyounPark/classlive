@@ -1,8 +1,11 @@
-import type { AnswerValue, RoomEntry } from '../data';
+import type { ReactNode } from 'react';
+import type { AnswerValue, ChoiceView, RoomEntry } from '../data';
 import { TYPE_NAMES } from './question-types';
-import { Words } from './ResultCard';
+import { CHOICE_VIEWS } from './QuestionBoard';
+import { PieList, Words } from './ResultCard';
 import { roomName, type MergedQuestion } from './room-sets';
 import { tallyChoices, tallyScale, type TallyRow } from './tally';
+import { ViewSwitch } from './ViewSwitch';
 
 interface Column {
   key: string;
@@ -16,10 +19,14 @@ export function CompareRooms({
   number,
   question: merged,
   rooms,
+  view,
+  onView,
 }: {
   number: number;
   question: MergedQuestion;
   rooms: RoomEntry[];
+  view: ChoiceView;
+  onView: (view: ChoiceView) => void;
 }) {
   const { question } = merged;
   const columns: Column[] = [
@@ -30,30 +37,53 @@ export function CompareRooms({
       answers: merged.rooms.get(room.code) ?? null,
     })),
   ];
+  const tally = (values: AnswerValue[]) =>
+    question.type === 'choice' ? tallyChoices(question.options, values) : tallyScale(values).rows;
   return (
     <>
-      <p className="text-base font-semibold text-ink-soft">
-        {number}번 · {TYPE_NAMES[question.type]}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <p className="text-base font-semibold text-ink-soft">
+          {number}번 · {TYPE_NAMES[question.type]}
+        </p>
+        {question.type !== 'short' && (
+          <ViewSwitch compact label={`${number}번 차트 모양`} options={CHOICE_VIEWS} value={view} onChange={onView} />
+        )}
+      </div>
       <h2 className="mt-1 text-2xl leading-snug font-bold lg:text-3xl">{question.text}</h2>
       {question.type === 'short' ? (
-        <WordColumns columns={columns} />
+        <Sections columns={columns} render={({ values }) => <Words values={values} hidden={[]} />} />
+      ) : view === 'pie' ? (
+        <Sections
+          columns={columns}
+          render={({ values }) => (
+            <>
+              {question.type === 'scale' && (
+                <p className="mb-2 text-lg font-bold">평균 {tallyScale(values).average?.toFixed(1) ?? '-'}점</p>
+              )}
+              <PieList
+                rows={tally(values).map((row, index) => ({
+                  ...row,
+                  label: question.type === 'choice' ? `${index + 1}. ${row.label}` : `${row.label}점`,
+                }))}
+                correct={question.answer}
+              />
+            </>
+          )}
+        />
       ) : (
         <Table
           columns={columns}
           labels={question.type === 'choice' ? question.options : ['1점', '2점', '3점', '4점', '5점']}
           notes={question.type === 'scale' ? [question.options[0], '', '', '', question.options[1]] : []}
           correct={question.answer}
-          tally={(values) =>
-            question.type === 'choice' ? tallyChoices(question.options, values) : tallyScale(values).rows
-          }
+          tally={tally}
           average={question.type === 'scale'}
         />
       )}
       <p className="mt-4 text-base text-ink-soft">
         {question.type === 'short'
           ? '숨긴 답은 나오지 않습니다. 다시 투표한 문제는 마지막 투표로 비교합니다.'
-          : '방마다 인원이 달라 막대는 비율로 그립니다. 다시 투표한 문제는 마지막 투표로 비교합니다.'}
+          : '방마다 인원이 달라 차트는 비율로 그립니다. 다시 투표한 문제는 마지막 투표로 비교합니다.'}
       </p>
     </>
   );
@@ -158,14 +188,21 @@ function Table({
   );
 }
 
-function WordColumns({ columns }: { columns: Column[] }) {
+/** 방마다 한 칸씩 나란히 놓는다. */
+function Sections({
+  columns,
+  render,
+}: {
+  columns: Column[];
+  render: (answers: NonNullable<Column['answers']>) => ReactNode;
+}) {
   return (
-    <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3.5">
+    <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3.5">
       {columns.map(({ key, name, answers }) => (
         <section key={key} aria-label={name} className="rounded-2xl border-2 border-line p-4">
           <h3 className="text-lg font-bold">{name}</h3>
           <p className="mb-3 text-base text-ink-soft">{answers ? `${answers.count}명 응답` : '내지 않음'}</p>
-          {answers && <Words values={answers.values} hidden={[]} />}
+          {answers && render(answers)}
         </section>
       ))}
     </div>

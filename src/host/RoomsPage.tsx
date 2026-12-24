@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
-import { backend, type RoomSettings } from '../data';
+import { Link, useNavigate } from 'react-router';
+import { backend, findSameTitle, SameTitleError, type RoomSettings } from '../data';
 import { useLibrary } from '../data/hooks';
 import { CARD, FIELD, LINK, PRIMARY } from './buttons';
 import { HostHeader } from './HostHeader';
@@ -11,6 +11,7 @@ import { readSettings, rememberSettings } from './room-settings';
 import { SettingsFields } from './SettingsFields';
 import { useAction } from './useAction';
 import { useHideContent } from './useHideContent';
+import { SAME_TITLE } from './room-sets';
 import { usePicks } from './usePicks';
 
 /** 문제 내기: 만들어 둔 문제를 골라 방을 만든다. 투표 중에 잠깐 나온 방이 있으면 맨 위에 보인다. */
@@ -29,6 +30,9 @@ export function RoomsPage() {
   const groupTitle = library?.groups.find(({ questionIds }) => questionIds.includes(picks.rows[0] ?? ''))?.title;
   const name = title.trim() || groupTitle || '';
 
+  // 만들고 넘어가는 사이에는 방금 만든 기본틀이 목록에 먼저 나타난다.
+  const same = busy || !library ? undefined : findSameTitle(library.rooms, name);
+
   function choose(next: RoomSettings) {
     rememberSettings(next);
     setSettings(next);
@@ -38,7 +42,10 @@ export function RoomsPage() {
     event.preventDefault();
     void run(
       async () => navigate(`/host/${await backend.createRoom(name, picked, settings)}`),
-      () => '방을 만들지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.',
+      (reason) =>
+        reason instanceof SameTitleError
+          ? SAME_TITLE
+          : '방을 만들지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.',
     );
   }
 
@@ -108,7 +115,7 @@ export function RoomsPage() {
             <h2 className="mb-3 text-xl font-bold">3. 퀴즈 설정</h2>
             <SettingsFields settings={settings} onChange={choose} />
             <label htmlFor="title" className="mt-5 block text-lg font-semibold">
-              방 이름
+              기본틀 이름
             </label>
             <input
               id="title"
@@ -119,8 +126,18 @@ export function RoomsPage() {
               placeholder={groupTitle ?? '예: 프론트엔드입문 3주차'}
               className={`${FIELD} mt-2 h-14`}
             />
-            <p className="mt-2 text-base text-ink-soft">학생 화면에도 보이는 이름입니다.</p>
-            <button type="submit" disabled={!name || busy} className={`${PRIMARY} mt-3 w-full px-3!`}>
+            <p className="mt-2 text-base text-ink-soft">
+              학생 화면에도 보이는 이름입니다. 만들면 첫 방이 바로 열리고, 다음부터는 이전 방에서 이 기본틀로 새 방을 엽니다.
+            </p>
+            {same && (
+              <p role="alert" className="mt-2 text-lg font-semibold text-danger">
+                {title.trim() ? SAME_TITLE : `“${name}” 기본틀이 이미 있습니다. 위에 다른 이름을 써 주세요.`}{' '}
+                <Link to={`/host/previous/${same.setId}`} className="inline-block py-1 text-accent-deep underline underline-offset-4">
+                  있는 기본틀로 방 열기
+                </Link>
+              </p>
+            )}
+            <button type="submit" disabled={!name || busy || same !== undefined} className={`${PRIMARY} mt-3 w-full px-3!`}>
               {busy ? '만드는 중' : picked.length ? `문제 ${picked.length}개로 방 만들기` : '방 만들기'}
             </button>
             {error && (

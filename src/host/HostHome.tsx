@@ -36,7 +36,7 @@ export function HostHome() {
         >
           <span className="text-2xl font-bold">이전 방</span>
           <span className="mt-1 text-lg text-ink-soft">
-            만든 방을 분반마다 새로 열고, 나간 방을 이어서 열고, 결과를 봅니다.
+            기본틀로 분반마다 방을 새로 열고, 중간에 나간 방을 이어서 열고, 결과를 봅니다.
           </span>
         </Link>
       </nav>

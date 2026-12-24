@@ -8,7 +8,8 @@ export function ViewSwitch<T extends string>({
 }: {
   label: string;
   options: readonly { value: T; label: string; disabled?: boolean }[];
-  value: T;
+  /** null이면 고른 것이 없다. */
+  value: T | null;
   onChange: (value: T) => void;
   /** 좁은 칸에 넣는 크기 */
   compact?: boolean;

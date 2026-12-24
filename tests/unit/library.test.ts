@@ -31,7 +31,7 @@ const library = parseLibrary([
 test('보관함을 종류별로 나누고 최근 것부터 놓는다', () => {
   expect(library.questions.map(({ id }) => id)).toEqual(['c', 'b', 'a']);
   expect(library.groups).toEqual([{ id: 'g', title: '복습', questionIds: ['b', 'a'] }]);
-  expect(library.rooms).toEqual([{ code: '1234', title: '수업', openedAt: 5, setId: '1234', name: '', state: 'open', size: null, joined: null }]);
+  expect(library.rooms).toEqual([{ code: '1234', title: '수업', openedAt: 5, setId: '1234', name: '', state: 'open', size: null, joined: null, finished: null }]);
 });
 
 const ids = (picks: Picks) => pickedQuestions(library, picks).map(({ id }) => id);

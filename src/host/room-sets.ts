@@ -1,7 +1,9 @@
 import type { AnswerValue, QuestionResult, RoomEntry, SavedQuestion } from '../data';
 import { wordKey } from './words';
 
-/** 한 번 만든 방과, 같은 문제로 연 모든 방 */
+export const SAME_TITLE = '같은 이름의 기본틀이 이미 있습니다. 다른 이름을 써 주세요.';
+
+/** 기본틀. 한 번 고른 문제와, 그 문제로 연 모든 방 */
 export interface RoomSet {
   id: string;
   title: string;
@@ -18,7 +20,7 @@ export function groupRooms(rooms: RoomEntry[]): RoomSet[] {
   return [...sets].map(([id, list]) => {
     // 처음 만든 방이 본이다. 지웠으면 그다음에 연 것이 대신한다.
     const original = list.at(-1)!;
-    return { id, title: original.title || '이름 없는 방', size: original.size, rooms: list };
+    return { id, title: original.title || '이름 없는 기본틀', size: original.size, rooms: list };
   });
 }
 
